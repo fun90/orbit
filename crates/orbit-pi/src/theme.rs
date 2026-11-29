@@ -841,30 +841,32 @@ struct Palette {
     syn_operator: u32,
 }
 
-/// Orbit dark: near-black canvas, charcoal surfaces with a faint warm cast
-/// that matches the ember interaction accent, and light primary buttons with
-/// dark ink. The chrome sits a visible step below the canvas, text selection
-/// is an ember-tinted wash (not a grey that vanishes under a hovered row), and
-/// error leans rose so it never reads as the ember accent. Orbit Azure carries
-/// the blue design.
+/// Orbit dark: a near-black canvas with panels, the sidebar and the composer
+/// raised a clear step above it, menus and chips a step above those, and
+/// hover → selected → pressed in even neutral steps (a faint cool cast, no
+/// tint you can name). Ink is near-white with a light grey secondary and a
+/// muted level kept for metadata. The ember interaction accent stays, text
+/// selection is an ember-tinted wash, error leans rose so it never reads as
+/// the accent, and primary buttons are white with dark ink. Orbit Azure
+/// carries the blue design.
 const ORBIT: Palette = Palette {
-    background: 0x1A1918,
-    surface: 0x151413,
-    surface_secondary: 0x1E1D1C,
-    elevated: 0x242321,
+    background: 0x060606,
+    surface: 0x141316,
+    surface_secondary: 0x19191B,
+    elevated: 0x1E1E21,
     // Hover and pressed are a full step apart from the raised plane and from
     // each other: one level of charcoal is not a state a pointer can see.
-    hover: 0x2A2927,
-    active: 0x312F2D,
+    hover: 0x242427,
+    active: 0x2D2D31,
     selection: 0x3A2C26,
-    selected_surface: 0x2D2C2A,
-    selection_fg: 0xE4E2DF,
-    border: 0x302E2C,
-    border_subtle: 0x2B2A28,
-    text: 0xE4E2DF,
-    text_secondary: 0xB0ADA9,
-    text_muted: 0x9D9A96,
-    text_disabled: 0x5F5C58,
+    selected_surface: 0x28282C,
+    selection_fg: 0xF5F5F6,
+    border: 0x2A2A2E,
+    border_subtle: 0x252528,
+    text: 0xF5F5F6,
+    text_secondary: 0xBFBFC2,
+    text_muted: 0x9A9A9F,
+    text_disabled: 0x5A5A5F,
     success: 0x62C987,
     error: 0xE46C82,
     error_hover: 0xEC8296,
@@ -874,24 +876,24 @@ const ORBIT: Palette = Palette {
     accent_pressed: 0xD9634A,
     accent_fg: 0x17181C,
     accent_text: 0xE5836A,
-    focus_ring: 0xE4E2DF,
-    action: 0xE7E9EC,
-    action_hover: 0xF2F3F6,
-    action_pressed: 0xDDE0E4,
-    action_fg: 0x17181C,
+    focus_ring: 0xF5F5F6,
+    action: 0xF2F2F3,
+    action_hover: 0xFFFFFF,
+    action_pressed: 0xE0E0E3,
+    action_fg: 0x0E0E10,
     warning: 0xE0B36A,
-    info: 0x7FA7D9,
-    assistant_text: 0xE4E2DF,
-    code_bg: 0x141312,
-    code_text: 0xE4E2DF,
+    info: 0x7EA6F5,
+    assistant_text: 0xEDEDEF,
+    code_bg: 0x0E0E10,
+    code_text: 0xEDEDEF,
     syn_string: 0x62C987,
     syn_number: 0xE0B36A,
-    syn_function: 0xE4E2DF,
-    syn_type: 0xE4E2DF,
-    syn_comment: 0xB0ADA9,
+    syn_function: 0xF5F5F6,
+    syn_type: 0xF5F5F6,
+    syn_comment: 0xBFBFC2,
     syn_literal: 0xE2795B,
     syn_meta: 0xE46C82,
-    syn_operator: 0x8C8986,
+    syn_operator: 0x8E8E93,
 };
 
 /// Orbit Darker ("Premium Graphite"): a deeper cut of Orbit — near-black
@@ -1150,51 +1152,55 @@ const ORBIT_AZURE_LIGHT: Palette = Palette {
     syn_operator: 0x5F5F5F,
 };
 
-/// Orbit Light: the ember accent on a warm off-white canvas, with dark
-/// primary buttons. Orbit Azure Light carries the blue design.
+/// Orbit Light: the ember accent on a cool, near-white canvas. Panels and the
+/// composer are white and lift off the canvas; wells, chips and menus step
+/// down from it in even, visible grey steps. Ink is near-black with a clearly
+/// separate secondary and muted level, primary buttons are near-black with
+/// white ink, and info is a clear blue that never competes with the ember.
+/// Orbit Azure Light carries the blue design.
 const ORBIT_LIGHT: Palette = Palette {
-    background: 0xF6F5F6,
-    surface: 0xF3F3F3,
-    surface_secondary: 0xEFEFEF,
-    elevated: 0xECECEC,
-    hover: 0xE7E7E7,
-    active: 0xE1E1E1,
-    selection: 0xE5E5E5,
-    selected_surface: 0xE5E5E5,
-    selection_fg: 0x242424,
-    border: 0xE2E2E2,
-    border_subtle: 0xE5E5E5,
-    text: 0x242424,
-    text_secondary: 0x666666,
-    text_muted: 0x646464,
-    text_disabled: 0xA3A3A3,
-    success: 0x277845,
-    error: 0xB94038,
-    error_hover: 0xB83239,
+    background: 0xF2F2F4,
+    surface: 0xFFFFFF,
+    surface_secondary: 0xF7F6F9,
+    elevated: 0xEDEDF0,
+    hover: 0xE6E6E9,
+    active: 0xDFDFE2,
+    selection: 0xF5DDD4,
+    selected_surface: 0xE3E3E6,
+    selection_fg: 0x111113,
+    border: 0xDCDCE0,
+    border_subtle: 0xE4E4E7,
+    text: 0x111113,
+    text_secondary: 0x424246,
+    text_muted: 0x636267,
+    text_disabled: 0xA6A6AB,
+    success: 0x2A7F5E,
+    error: 0xB93A35,
+    error_hover: 0xA3302C,
     error_fg: 0xFFFFFF,
     accent: 0xB55035,
     accent_hover: 0xA8482B,
     accent_pressed: 0x8F3A22,
     accent_fg: 0xFFFFFF,
     accent_text: 0xA4462C,
-    focus_ring: 0x242424,
-    action: 0x202227,
-    action_hover: 0x34363C,
-    action_pressed: 0x171A1E,
-    action_fg: 0xF8F8F9,
-    warning: 0x915E1C,
-    info: 0x2C6E9B,
-    assistant_text: 0x242424,
-    code_bg: 0xE6E6E6,
-    code_text: 0x242424,
-    syn_string: 0x297E48,
+    focus_ring: 0x111113,
+    action: 0x111113,
+    action_hover: 0x2B2B2F,
+    action_pressed: 0x000000,
+    action_fg: 0xFFFFFF,
+    warning: 0x86650F,
+    info: 0x2F5BD6,
+    assistant_text: 0x111113,
+    code_bg: 0xF4F4F6,
+    code_text: 0x111113,
+    syn_string: 0x2A7F5E,
     syn_number: 0x99631E,
-    syn_function: 0x242424,
-    syn_type: 0x242424,
-    syn_comment: 0x666666,
+    syn_function: 0x111113,
+    syn_type: 0x111113,
+    syn_comment: 0x636267,
     syn_literal: 0xB55035,
     syn_meta: 0xC3433B,
-    syn_operator: 0x6F6F6F,
+    syn_operator: 0x6A6A6F,
 };
 
 /// Orbit Paper: a cooler, neutral paper canvas in the Orbit grammar — a light

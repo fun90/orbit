@@ -21,6 +21,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cards instead of a bare outline over the wallpaper. Light themes, Reduce
   Transparency and Increase Contrast keep the clear outlined table.
 
+- **Darker, crisper Orbit dark theme.** Orbit now has a near-black canvas
+  with the sidebar, panels and composer raised a clear step above it, menus
+  and chips a step above those, near-white text with a light grey secondary,
+  and white primary buttons. The ember accent is unchanged.
+
+- **Cleaner Orbit Light.** The light theme now has a cool near-white canvas
+  with white panels and composer, softer grey wells, chips and menus in even
+  steps, near-black text with clearly separate secondary and muted shades
+  (they were almost identical before), near-black primary buttons, and a
+  clearer blue for info. The ember accent is unchanged.
+
 - **New Orbit Carbon dark theme.** A neutral dark palette: untinted carbon
   greys with the sidebar a step darker than the page, bright titles with a
   light grey secondary text, a cyan accent, soft teal-green and amber status
@@ -38,10 +49,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Refined dark themes.** Orbit, Orbit Darker, Orbit Cobalt, Flexoki,
   Operational and Orbit Onyx keep their accents but get cleaner colours:
-  - Orbit and Orbit Darker have a faint warm cast that matches the ember
-    accent, an ember-tinted text selection, and a rose error colour that no
-    longer looks like the accent. Orbit's sidebar now sits a visible step
-    below the canvas.
+  - Orbit Darker has a faint warm cast that matches the ember accent, and
+    both it and Orbit get an ember-tinted text selection and a rose error
+    colour that no longer looks like the accent.
   - Orbit Cobalt has a faint cool cast, a less neon error and success, and a
     slate info colour.
   - Flexoki's secondary text was dimmer than its muted text; both now use

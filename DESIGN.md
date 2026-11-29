@@ -250,8 +250,9 @@ Four things Orbit deliberately does **not** take from Linear:
 
 ## Colors
 
-The Orbit family is a charcoal canvas whose accent is the palette's own — ember in Orbit,
-blue in Orbit Azure, and so on; light mode is warm-neutral off-white, not white. Operational
+The Orbit family is a near-black to charcoal canvas whose accent is the palette's own — ember in Orbit,
+blue in Orbit Azure, and so on; light mode is a near-white canvas with white panels lifting off it
+(Orbit Light: `#F2F2F4` canvas, `#FFFFFF` panels, near-black primary buttons). Operational
 is a near-black neutral canvas with a lime interaction accent. Every palette keeps its own
 signature hue inside the same grammar.
 
@@ -362,9 +363,11 @@ Flexoki, Orbit Onyx, and the two Operational palettes — eight dark (Orbit, Orb
 Orbit Carbon, Orbit Cobalt, Orbit Azure, Flexoki, Orbit Onyx, Operational) and six light (Orbit Light,
 Orbit Azure Light, Orbit Paper, Orbit Contrast, Flexoki Light, Operational Light), all in
 one design system. The blue design is **Orbit Azure** (dark) and **Orbit Azure Light**; the
-original ember palette is simply **Orbit** / **Orbit Light**. **Orbit Carbon** is the
+original ember palette is simply **Orbit** / **Orbit Light**; Orbit dark is a near-black
+canvas (`#060606`) with panels raised above it (`#141316`) and white primary buttons. **Orbit Carbon** is the
 neutral one: untinted carbon greys with the sidebar a step below the canvas, bright
-two-level ink, and a cyan accent. Settings → Appearance →
+two-level ink, and a cyan accent. **Orbit Light** keeps the ember on a cool near-white
+canvas with white panels, two clearly separate ink levels and a blue `info`. Settings → Appearance →
 **Theme** shows the appearance as three picture cards (Light, Dark, and a split System
 card), then a **Dark themes** and a **Light themes** gallery: four-column grids of
 thumbnails, each a miniature workbench painted from that palette with the chosen accent.
