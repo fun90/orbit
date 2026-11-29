@@ -978,52 +978,62 @@ const ORBIT_COBALT: Palette = Palette {
     syn_operator: 0x8A8A8A,
 };
 
-/// Orbit Azure: charcoal canvas with a restrained blue interaction accent —
+/// Orbit Azure: graphite canvas with a restrained blue interaction accent —
 /// the blue counterpart to Orbit. Primary buttons ride the accent.
+///
+/// The neutrals carry a faint cool tint (hue ~220°, ~2% chroma) so the ramp
+/// reads as graphite beside the blue rather than as flat grey. Each ink level
+/// is a visible step from the next, `border_subtle` stays readable on raised
+/// cards, and the accent is a calmer, deeper blue whose hover is a real step
+/// while white labels keep 4.5:1 across rest, hover and pressed.
 const ORBIT_AZURE: Palette = Palette {
-    background: 0x181818,
-    surface: 0x1F1F1F,
-    surface_secondary: 0x242424,
-    elevated: 0x292929,
-    hover: 0x303030,
-    active: 0x363636,
+    background: 0x161719,
+    surface: 0x1B1C1F,
+    surface_secondary: 0x1F2023,
+    elevated: 0x242528,
+    hover: 0x2A2B2F,
+    active: 0x323438,
     // Text selection remains a subtle blue wash, separate from row surfaces.
-    selection: 0x2F3949,
-    selected_surface: 0x333333,
-    selection_fg: 0xE5E5E5,
-    border: 0x343434,
-    border_subtle: 0x292929,
-    text: 0xE5E5E5,
-    text_secondary: 0xA3A3A3,
-    text_muted: 0xA1A1A1,
-    text_disabled: 0x606060,
-    success: 0x4CAF86,
-    error: 0xE47478,
-    error_hover: 0xE98A8D,
+    selection: 0x2A3445,
+    selected_surface: 0x2E3034,
+    selection_fg: 0xE6E7EA,
+    border: 0x2C2E32,
+    // One step above `elevated`, so a rule inside a card or menu still shows.
+    border_subtle: 0x2B2C30,
+    text: 0xE6E7EA,
+    text_secondary: 0xB4B6BB,
+    // A visible step below secondary that still clears 4.5:1 on `active`.
+    text_muted: 0x9A9DA5,
+    text_disabled: 0x5D6067,
+    success: 0x5DB08C,
+    error: 0xE0787C,
+    error_hover: 0xE98C8F,
     error_fg: 0x171717,
-    accent: 0x286CF0,
-    accent_hover: 0x2D6FEF,
-    accent_pressed: 0x1F5DD8,
+    accent: 0x2F64CF,
+    accent_hover: 0x3A6ED8,
+    accent_pressed: 0x2858B8,
     accent_fg: 0xFFFFFF,
-    accent_text: 0x6EA0FF,
-    focus_ring: 0x6EA0FF,
-    action: 0x286CF0,
-    action_hover: 0x2D6FEF,
-    action_pressed: 0x1F5DD8,
+    accent_text: 0x7EA6F2,
+    focus_ring: 0x7EA6F2,
+    action: 0x2F64CF,
+    action_hover: 0x3A6ED8,
+    action_pressed: 0x2858B8,
     action_fg: 0xFFFFFF,
-    warning: 0xE5AD55,
-    info: 0x65A4E8,
-    assistant_text: 0xE5E5E5,
-    code_bg: 0x151515,
-    code_text: 0xE5E5E5,
-    syn_string: 0x4CAF86,
-    syn_number: 0xE5AD55,
-    syn_function: 0xE5E5E5,
-    syn_type: 0xE5E5E5,
-    syn_comment: 0xA3A3A3,
-    syn_literal: 0xE2795B,
-    syn_meta: 0xE16D70,
-    syn_operator: 0x8A8A8A,
+    warning: 0xD9AE66,
+    // Slate rather than the accent's blue, so info never reads as a link.
+    info: 0x8AA8C9,
+    assistant_text: 0xE6E7EA,
+    code_bg: 0x131416,
+    code_text: 0xE6E7EA,
+    syn_string: 0x5DB08C,
+    syn_number: 0xD9AE66,
+    syn_function: 0xE6E7EA,
+    syn_type: 0xE6E7EA,
+    syn_comment: 0x9A9DA5,
+    // The palette's own blue, not the ember literal Orbit uses.
+    syn_literal: 0x7EA6F2,
+    syn_meta: 0xE0787C,
+    syn_operator: 0x8F929A,
 };
 
 /// Orbit Azure Light: the same blue on a cool near-white canvas. Primary
@@ -2693,27 +2703,27 @@ mod tests {
         let dark = Theme::dark();
         let light = Theme::light();
         let expected_dark = [
-            ("background", dark.background, 0x181818),
-            ("surface", dark.surface, 0x1F1F1F),
-            ("surface_secondary", dark.surface_secondary, 0x242424),
-            ("surface_elevated", dark.surface_elevated, 0x292929),
-            ("surface_hover", dark.surface_hover, 0x303030),
-            ("surface_active", dark.surface_active, 0x363636),
-            ("border", dark.border, 0x343434),
-            ("border_subtle", dark.border_subtle, 0x292929),
-            ("text_primary", dark.text_primary, 0xE5E5E5),
-            ("text_secondary", dark.text_secondary, 0xA3A3A3),
-            ("text_muted", dark.text_muted, 0xA1A1A1),
-            ("text_disabled", dark.text_disabled, 0x606060),
-            ("accent", dark.accent, 0x286CF0),
-            ("accent_hover", dark.accent_hover, 0x2D6FEF),
-            ("accent_pressed", dark.accent_pressed, 0x1F5DD8),
-            ("selection", dark.selection, 0x2F3949),
-            ("focus_ring", dark.focus_ring, 0x6EA0FF),
-            ("success", dark.success, 0x4CAF86),
-            ("warning", dark.warning, 0xE5AD55),
-            ("error", dark.error, 0xE47478),
-            ("info", dark.info, 0x65A4E8),
+            ("background", dark.background, 0x161719),
+            ("surface", dark.surface, 0x1B1C1F),
+            ("surface_secondary", dark.surface_secondary, 0x1F2023),
+            ("surface_elevated", dark.surface_elevated, 0x242528),
+            ("surface_hover", dark.surface_hover, 0x2A2B2F),
+            ("surface_active", dark.surface_active, 0x323438),
+            ("border", dark.border, 0x2C2E32),
+            ("border_subtle", dark.border_subtle, 0x2B2C30),
+            ("text_primary", dark.text_primary, 0xE6E7EA),
+            ("text_secondary", dark.text_secondary, 0xB4B6BB),
+            ("text_muted", dark.text_muted, 0x9A9DA5),
+            ("text_disabled", dark.text_disabled, 0x5D6067),
+            ("accent", dark.accent, 0x2F64CF),
+            ("accent_hover", dark.accent_hover, 0x3A6ED8),
+            ("accent_pressed", dark.accent_pressed, 0x2858B8),
+            ("selection", dark.selection, 0x2A3445),
+            ("focus_ring", dark.focus_ring, 0x7EA6F2),
+            ("success", dark.success, 0x5DB08C),
+            ("warning", dark.warning, 0xD9AE66),
+            ("error", dark.error, 0xE0787C),
+            ("info", dark.info, 0x8AA8C9),
         ];
         for (label, actual, expected) in expected_dark {
             assert_eq!(actual, hex(expected), "dark {label}");
@@ -3149,7 +3159,7 @@ mod tests {
         );
         assert_eq!(
             Theme::for_id(ThemeId::OrbitAzure).accent,
-            hex(0x286CF0),
+            hex(0x2F64CF),
             "Orbit Azure keeps the blue accent"
         );
     }

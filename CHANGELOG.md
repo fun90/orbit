@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Calmer Orbit Azure dark palette.** The default dark theme now uses
+  cool-tinted graphite neutrals and a deeper, less saturated blue accent.
+  Secondary and muted text are now clearly different shades, dividers inside
+  cards and menus show again, and the primary button visibly changes on hover.
+  Info badges use a slate blue so they no longer look like links, and code
+  literals use the palette's blue instead of a leftover orange. Contrast still
+  meets every floor the theme tests check. Orbit Azure Light is unchanged.
+
 - **Per-repository Git identity.** Settings → Git Accounts now has an
   *Identity for <project>* section: enter a name and email and **Save for
   this repository** to commit as that identity in the current project only

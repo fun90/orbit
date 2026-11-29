@@ -4,51 +4,51 @@ description: Native GPUI workbench for the pi coding agent — quiet chrome, den
 colors:
   # Reference palette: Orbit Azure (dark), the blue design. Every role below
   # exists on `Theme`; the values are this palette's, not every palette's.
-  canvas: "#181818"
-  sidebar: "#1F1F1F"
-  surface-secondary: "#242424"
-  raised: "#292929"
-  hover: "#303030"
-  active: "#363636"
-  selection: "#2F3949"
-  surface-selected: "#333333"
-  selection-foreground: "#E5E5E5"
-  ink: "#E5E5E5"
-  ink-secondary: "#A3A3A3"
-  ink-tertiary: "#A1A1A1"
-  ink-disabled: "#606060"
-  hairline: "#343434"
-  hairline-subtle: "#292929"
-  border-strong: "rgba(229,229,229,0.14)"
-  overlay: "rgba(229,229,229,0.05)"
-  overlay-strong: "rgba(229,229,229,0.09)"
-  accent: "#286CF0"
-  accent-hover: "#2D6FEF"
-  accent-pressed: "#1F5DD8"
+  canvas: "#161719"
+  sidebar: "#1B1C1F"
+  surface-secondary: "#1F2023"
+  raised: "#242528"
+  hover: "#2A2B2F"
+  active: "#323438"
+  selection: "#2A3445"
+  surface-selected: "#2E3034"
+  selection-foreground: "#E6E7EA"
+  ink: "#E6E7EA"
+  ink-secondary: "#B4B6BB"
+  ink-tertiary: "#9A9DA5"
+  ink-disabled: "#5D6067"
+  hairline: "#2C2E32"
+  hairline-subtle: "#2B2C30"
+  border-strong: "rgba(230,231,234,0.14)"
+  overlay: "rgba(230,231,234,0.05)"
+  overlay-strong: "rgba(230,231,234,0.09)"
+  accent: "#2F64CF"
+  accent-hover: "#3A6ED8"
+  accent-pressed: "#2858B8"
   accent-foreground: "#FFFFFF"
-  accent-text: "#6EA0FF"
-  action: "#286CF0"
-  action-hover: "#2D6FEF"
-  action-pressed: "#1F5DD8"
+  accent-text: "#7EA6F2"
+  action: "#2F64CF"
+  action-hover: "#3A6ED8"
+  action-pressed: "#2858B8"
   action-foreground: "#FFFFFF"
-  focus-ring: "#6EA0FF"
-  success: "#4CAF86"
-  danger: "#E47478"
-  caution: "#E5AD55"
-  info: "#65A4E8"
-  code-bg: "#151515"
-  code-text: "#E5E5E5"
-  inline-code-bg: "rgba(40,108,240,0.10)"
-  toggle-knob: "#E5E5E5"
+  focus-ring: "#7EA6F2"
+  success: "#5DB08C"
+  danger: "#E0787C"
+  caution: "#D9AE66"
+  info: "#8AA8C9"
+  code-bg: "#131416"
+  code-text: "#E6E7EA"
+  inline-code-bg: "rgba(47,100,207,0.10)"
+  toggle-knob: "#E6E7EA"
   shadow-contact: "rgba(0,0,0,0.32)"
-  syntax-string: "#4CAF86"
-  syntax-number: "#E5AD55"
-  syntax-function: "#E5E5E5"
-  syntax-type: "#E5E5E5"
-  syntax-comment: "#A3A3A3"
-  syntax-literal: "#E2795B"
-  syntax-meta: "#E16D70"
-  syntax-operator: "#8A8A8A"
+  syntax-string: "#5DB08C"
+  syntax-number: "#D9AE66"
+  syntax-function: "#E6E7EA"
+  syntax-type: "#E6E7EA"
+  syntax-comment: "#9A9DA5"
+  syntax-literal: "#7EA6F2"
+  syntax-meta: "#E0787C"
+  syntax-operator: "#8F929A"
   canvas-light: "#F5F5F5"
   sidebar-light: "#FFFFFF"
   surface-secondary-light: "#F8F8F8"
@@ -256,9 +256,9 @@ is a near-black neutral canvas with a lime interaction accent. Every palette kee
 signature hue inside the same grammar.
 
 ### Primary
-- **Accent** (`#286CF0` in the reference Orbit Azure palette, both modes): selection
+- **Accent** (`#2F64CF` dark / `#286CF0` light in the reference Orbit Azure palette): selection
   accents, links, the active data series, the caret, and the inline-code wash. `accent`
-  is the fill role; `accent_text` (`#6EA0FF` dark / `#1F5DD8` light) is the readable
+  is the fill role; `accent_text` (`#7EA6F2` dark / `#1F5DD8` light) is the readable
   foreground role for links, icons, keywords, and mentions. `accent_fg` is the foreground
   on the fill. Never decoration, and never an automatic primary-button fill — the
   `action` role exists so the identity hue can stay the selection/text hue. Focus is
@@ -266,7 +266,7 @@ signature hue inside the same grammar.
 - **Action** (`action` / `action_hover` / `action_pressed` / `action_fg`): the primary
   button's fill. Orbit Azure keys it to the accent (blue on blue); Orbit keys it to a
   neutral step (light buttons with dark ink, the ember-era look).
-- **Selection** (#2F3949 dark / #E8EEFA light): the text-selection and find-match wash
+- **Selection** (#2A3445 dark / #E8EEFA light): the text-selection and find-match wash
   (transcript, editor, terminal). It is a restrained blue-tinted wash, not a bright
   accent fill, and pairs with `selection_fg`. The dark wash is one step below the
   reference #303A4B so `accent_text` labels and secondary metadata on a selected row
@@ -276,17 +276,20 @@ signature hue inside the same grammar.
   sits between hover and pressed on each palette's surface ramp.
 
 ### Neutral
-- **Canvas** (#181818 / #F5F5F5): the main content plane and window background.
-- **Surface** (#1F1F1F / #FFFFFF): sidebars, panels, and the composer plane.
-- **Surface Secondary** (#242424 / #F8F8F8): nested containers and quiet wells.
-- **Elevated** (#292929 / #F0F0F0): chips, menus, popovers, modals, grouped rows.
-- **Hover** (#303030 / #EBEBEB): pointer feedback only.
-- **Active** (#363636 / #E2E2E2): pressed/open controls; distinct from
+Orbit Azure's dark neutrals carry a faint cool tint (hue ~220°, about 2% chroma) so the
+ramp reads as graphite beside the blue accent rather than as flat grey.
+
+- **Canvas** (#161719 / #F5F5F5): the main content plane and window background.
+- **Surface** (#1B1C1F / #FFFFFF): sidebars, panels, and the composer plane.
+- **Surface Secondary** (#1F2023 / #F8F8F8): nested containers and quiet wells.
+- **Elevated** (#242528 / #F0F0F0): chips, menus, popovers, modals, grouped rows.
+- **Hover** (#2A2B2F / #EBEBEB): pointer feedback only.
+- **Active** (#323438 / #E2E2E2): pressed/open controls; distinct from
   `surface_selected`.
-- **Hairline** (#343434 / #E5E5E5) and **Hairline Subtle** (#292929 / #EEEEEE):
+- **Hairline** (#2C2E32 / #E5E5E5) and **Hairline Subtle** (#2B2C30 / #EEEEEE):
   1px separators, table rules, section boundaries.
-- **Ink** (#E5E5E5 / #171717), **Ink Secondary** (#A3A3A3 / #525252),
-  **Ink Muted** (#A1A1A1 / #646464), **Ink Disabled** (#606060 / #A3A3A3).
+- **Ink** (#E6E7EA / #171717), **Ink Secondary** (#B4B6BB / #525252),
+  **Ink Muted** (#9A9DA5 / #646464), **Ink Disabled** (#5D6067 / #A3A3A3).
   Muted clears 4.5:1 against every row wash it can land on — hover, active and
   selected — not just against the canvas. That is what sets it, and it is why a
   palette's muted ink sits closer to its secondary ink than its disabled ink.
