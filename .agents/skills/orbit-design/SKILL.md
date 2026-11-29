@@ -63,7 +63,7 @@ Resolve tokens through the current theme and verify scaling at the call site.
 
 | Dimension | Current implementation / intent |
 | --- | --- |
-| Color | Semantic `Theme` roles for canvas, surfaces, text, border, focus, action, selection, status, code and syntax across thirteen dark and light palettes. Accent and action are separate roles. See §Colour roles and theme compatibility. |
+| Color | Semantic `Theme` roles for canvas, surfaces, text, border, focus, action, selection, status, code and syntax across fourteen dark and light palettes. Accent and action are separate roles. See §Colour roles and theme compatibility. |
 | Text | `TextSize`: 11, 12, 14, 16px default reference, plus UI/editor preferences. `HeadlineSize` and `BufferLineHeight` provide additional scales. UI and monospace families serve different roles. |
 | Spacing | `DynamicSpacing`: 0, 1, 2, 3, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48 at default settings; density and UI scaling apply. |
 | Radius | `Radius::px`: 4, 6, 9, 12px, and full, fixed (no user preference). Use component role tokens rather than assuming a radius from an enum name. |
@@ -96,7 +96,7 @@ All pixel values here are base values before user preferences, unless noted.
 ### Colour roles and theme compatibility
 
 A palette decides *what* a role resolves to; this section decides *which* role a
-component may use. The roles exist on `Theme`; the thirteen palettes, their families
+component may use. The roles exist on `Theme`; the fourteen palettes, their families
 and their reference values are `DESIGN.md` §Colors.
 
 | Need | Role | Contract |
@@ -124,7 +124,7 @@ field for an existing meaning splits the palette and is not done.
 never paints a literal colour and never re-derives one with an ad-hoc opacity.
 `scripts/check_states.py` fails the build when a call site names a state colour.
 
-**The Identity Rule.** Every role must hold in all thirteen palettes, dark and
+**The Identity Rule.** Every role must hold in all fourteen palettes, dark and
 light, with each palette's own accent and its own surface ramp. Do not introduce
 a universal dark palette and do not normalise a palette toward the reference one.
 Content that owns its colours is the exception: terminal ANSI, syntax roles,

@@ -39,6 +39,9 @@ pub enum ThemeId {
     OrbitPaper,
     OrbitContrast,
     OrbitDarker,
+    /// Neutral carbon: a near-black canvas with a darker sidebar, untinted
+    /// grey surfaces, bright two-level ink, and a cyan interaction accent.
+    OrbitCarbon,
     /// Graphite canvas, cool ink, and an electric-blue accent. Formerly
     /// `OrbitMinimal`; renamed so "minimal" names the interface, never a hue.
     OrbitCobalt,
@@ -65,9 +68,10 @@ impl ThemeId {
     /// Every palette the app ships, dark first, in the order the settings
     /// gallery paints them. There is one catalog for the one design system,
     /// so palette invariants cover every shipped color set.
-    pub const ALL: [ThemeId; 13] = [
+    pub const ALL: [ThemeId; 14] = [
         Self::Orbit,
         Self::OrbitDarker,
+        Self::OrbitCarbon,
         Self::OrbitCobalt,
         Self::OrbitAzure,
         Self::Flexoki,
@@ -89,6 +93,7 @@ impl ThemeId {
             Self::OrbitPaper => "orbit-paper",
             Self::OrbitContrast => "orbit-contrast",
             Self::OrbitDarker => "orbit-darker",
+            Self::OrbitCarbon => "orbit-carbon",
             Self::OrbitCobalt => "orbit-cobalt",
             Self::OrbitAzure => "orbit-azure",
             Self::Flexoki => "flexoki",
@@ -117,6 +122,7 @@ impl ThemeId {
             "orbit-paper" => Some(Self::OrbitPaper),
             "orbit-contrast" | "orbit-high-contrast" => Some(Self::OrbitContrast),
             "orbit-darker" => Some(Self::OrbitDarker),
+            "orbit-carbon" | "carbon" => Some(Self::OrbitCarbon),
             // Graphite-and-blue dark. `orbit-minimal` is the pre-rename key,
             // and the rest name the palette's origin; all three still load.
             "orbit-cobalt" | "orbit-minimal" | "codex" | "codex-dark" => Some(Self::OrbitCobalt),
@@ -203,6 +209,7 @@ impl ThemeId {
             Self::OrbitPaper => "Orbit Paper",
             Self::OrbitContrast => "Orbit Contrast",
             Self::OrbitDarker => "Orbit Darker",
+            Self::OrbitCarbon => "Orbit Carbon",
             Self::OrbitCobalt => "Orbit Cobalt",
             Self::OrbitAzure => "Orbit Azure",
             Self::Flexoki => "Flexoki",
@@ -225,6 +232,7 @@ impl ThemeId {
             Self::Orbit
             | Self::OrbitAzure
             | Self::OrbitDarker
+            | Self::OrbitCarbon
             | Self::OrbitCobalt
             | Self::Flexoki
             | Self::OrbitOnyx
@@ -833,77 +841,81 @@ struct Palette {
     syn_operator: u32,
 }
 
-/// Orbit dark: near-black canvas, neutral charcoal surfaces, the ember
-/// interaction accent, and light primary buttons with dark ink. This is the
-/// default dark appearance; Orbit Azure carries the blue design.
+/// Orbit dark: near-black canvas, charcoal surfaces with a faint warm cast
+/// that matches the ember interaction accent, and light primary buttons with
+/// dark ink. The chrome sits a visible step below the canvas, text selection
+/// is an ember-tinted wash (not a grey that vanishes under a hovered row), and
+/// error leans rose so it never reads as the ember accent. Orbit Azure carries
+/// the blue design.
 const ORBIT: Palette = Palette {
-    background: 0x1A1A1A,
-    surface: 0x181818,
-    surface_secondary: 0x1E1E1E,
-    elevated: 0x232323,
+    background: 0x1A1918,
+    surface: 0x151413,
+    surface_secondary: 0x1E1D1C,
+    elevated: 0x242321,
     // Hover and pressed are a full step apart from the raised plane and from
     // each other: one level of charcoal is not a state a pointer can see.
-    hover: 0x272727,
-    active: 0x2D2D2D,
-    selection: 0x282828,
-    selected_surface: 0x2A2A2A,
-    selection_fg: 0xE2E2E2,
-    border: 0x2A2A2A,
-    border_subtle: 0x282828,
-    text: 0xE2E2E2,
-    text_secondary: 0xA3A3A3,
-    text_muted: 0x959595,
-    text_disabled: 0x606060,
+    hover: 0x2A2927,
+    active: 0x312F2D,
+    selection: 0x3A2C26,
+    selected_surface: 0x2D2C2A,
+    selection_fg: 0xE4E2DF,
+    border: 0x302E2C,
+    border_subtle: 0x2B2A28,
+    text: 0xE4E2DF,
+    text_secondary: 0xB0ADA9,
+    text_muted: 0x9D9A96,
+    text_disabled: 0x5F5C58,
     success: 0x62C987,
-    error: 0xE2726A,
-    error_hover: 0xEC8A82,
+    error: 0xE46C82,
+    error_hover: 0xEC8296,
     error_fg: 0x17181C,
     accent: 0xE2795B,
     accent_hover: 0xEC8B72,
     accent_pressed: 0xD9634A,
     accent_fg: 0x17181C,
-    accent_text: 0xE2795B,
-    focus_ring: 0xE2E2E2,
+    accent_text: 0xE5836A,
+    focus_ring: 0xE4E2DF,
     action: 0xE7E9EC,
     action_hover: 0xF2F3F6,
     action_pressed: 0xDDE0E4,
     action_fg: 0x17181C,
     warning: 0xE0B36A,
     info: 0x7FA7D9,
-    assistant_text: 0xE2E2E2,
-    code_bg: 0x151515,
-    code_text: 0xE2E2E2,
+    assistant_text: 0xE4E2DF,
+    code_bg: 0x141312,
+    code_text: 0xE4E2DF,
     syn_string: 0x62C987,
     syn_number: 0xE0B36A,
-    syn_function: 0xE2E2E2,
-    syn_type: 0xE2E2E2,
-    syn_comment: 0xA3A3A3,
+    syn_function: 0xE4E2DF,
+    syn_type: 0xE4E2DF,
+    syn_comment: 0xB0ADA9,
     syn_literal: 0xE2795B,
-    syn_meta: 0xE2726A,
-    syn_operator: 0x8A8A8A,
+    syn_meta: 0xE46C82,
+    syn_operator: 0x8C8986,
 };
 
 /// Orbit Darker ("Premium Graphite"): a deeper cut of Orbit — near-black
-/// graphite surfaces, lighter hairlines, restrained ember accent.
+/// graphite surfaces with Orbit's warm cast, lighter hairlines, restrained
+/// ember accent, an ember-tinted text selection and a rose error.
 const ORBIT_DARKER: Palette = Palette {
-    background: 0x111111,
-    surface: 0x0D0D0D,
-    surface_secondary: 0x131313,
-    elevated: 0x191919,
-    hover: 0x1E1E1E,
-    active: 0x232323,
-    selection: 0x222A38,
-    selected_surface: 0x202020,
-    selection_fg: 0xF0F0F0,
-    border: 0x252525,
-    border_subtle: 0x202020,
-    text: 0xE8E8E8,
-    text_secondary: 0xA1A1A1,
-    text_muted: 0x909090,
-    text_disabled: 0x5A5A5A,
+    background: 0x121110,
+    surface: 0x0D0C0C,
+    surface_secondary: 0x141312,
+    elevated: 0x1A1918,
+    hover: 0x201F1D,
+    active: 0x292826,
+    selection: 0x33261F,
+    selected_surface: 0x242321,
+    selection_fg: 0xEFEDEA,
+    border: 0x2A2826,
+    border_subtle: 0x222120,
+    text: 0xE9E7E4,
+    text_secondary: 0xADAAA6,
+    text_muted: 0x93908C,
+    text_disabled: 0x5A5753,
     success: 0x69C58A,
-    error: 0xE16F68,
-    error_hover: 0xEB827A,
+    error: 0xE26A80,
+    error_hover: 0xEB8094,
     error_fg: 0x111214,
     accent: 0xE07A5F,
     accent_hover: 0xEA8A72,
@@ -917,64 +929,119 @@ const ORBIT_DARKER: Palette = Palette {
     action_fg: 0x111214,
     warning: 0xDDB56A,
     info: 0x6EA0D8,
-    assistant_text: 0xE4E4E4,
-    code_bg: 0x0C0C0C,
-    code_text: 0xE4E4E4,
+    assistant_text: 0xE5E3E0,
+    code_bg: 0x0C0B0B,
+    code_text: 0xE5E3E0,
     syn_string: 0x69C58A,
     syn_number: 0xDDB56A,
-    syn_function: 0xE4E4E4,
+    syn_function: 0xE5E3E0,
     syn_type: 0xD7D7D7,
     syn_comment: 0x8D8D8D,
     syn_literal: 0xE07A5F,
-    syn_meta: 0xE16F68,
+    syn_meta: 0xE26A80,
     syn_operator: 0x8A8A8A,
 };
 
-/// Orbit Cobalt (formerly "Orbit Minimal", codex-inspired): a deep graphite
-/// canvas with cool-gray ink and an electric-blue interaction accent.
-const ORBIT_COBALT: Palette = Palette {
-    background: 0x181818,
-    surface: 0x121212,
-    surface_secondary: 0x171717,
-    elevated: 0x1E1E1E,
-    hover: 0x242424,
-    active: 0x292929,
-    selection: 0x1D2B3F,
-    selected_surface: 0x262626,
-    selection_fg: 0xF1F1F1,
-    border: 0x2A2A2A,
-    border_subtle: 0x252525,
-    text: 0xF1F1F1,
-    text_secondary: 0xA7A7A7,
-    text_muted: 0x919191,
+/// Orbit Carbon: neutral carbon. A near-black canvas with the sidebar a step
+/// darker, untinted grey surfaces (cards one clear step up, hover → selected →
+/// pressed in even steps), and bright two-level ink: near-white titles and a
+/// light grey secondary, with muted kept for metadata. The interaction accent
+/// is cyan with dark ink on the fill; status is a soft teal-green and amber,
+/// and primary buttons are light with dark ink, as in Orbit.
+const ORBIT_CARBON: Palette = Palette {
+    background: 0x0E0E0E,
+    surface: 0x0A0A0A,
+    surface_secondary: 0x121212,
+    elevated: 0x181818,
+    hover: 0x1E1E1E,
+    active: 0x272727,
+    // Text selection is a cyan-tinted wash, distinct from every row step.
+    selection: 0x1B3237,
+    selected_surface: 0x222222,
+    selection_fg: 0xF8F8F8,
+    border: 0x242424,
+    border_subtle: 0x1E1E1E,
+    text: 0xF8F8F8,
+    text_secondary: 0xCCCCCC,
+    text_muted: 0x999999,
     text_disabled: 0x5C5C5C,
-    success: 0x40C977,
-    error: 0xFA423E,
-    error_hover: 0xFF625E,
+    success: 0x5ABA90,
+    error: 0xE5686C,
+    error_hover: 0xEC8083,
+    error_fg: 0x0E0E0E,
+    accent: 0x22A2BA,
+    accent_hover: 0x3AB2C8,
+    accent_pressed: 0x1B8DA2,
+    accent_fg: 0x0A0A0A,
+    accent_text: 0x4CC2D6,
+    focus_ring: 0x4CC2D6,
+    action: 0xEDEDED,
+    action_hover: 0xFFFFFF,
+    action_pressed: 0xDDDDDD,
+    action_fg: 0x0E0E0E,
+    warning: 0xE5B455,
+    info: 0x8AA8C9,
+    // A hair below the title ink, for long-form reading.
+    assistant_text: 0xEDEDED,
+    code_bg: 0x111111,
+    code_text: 0xEDEDED,
+    syn_string: 0x5ABA90,
+    syn_number: 0xE5B455,
+    syn_function: 0xF8F8F8,
+    syn_type: 0xCCCCCC,
+    syn_comment: 0x999999,
+    syn_literal: 0x4CC2D6,
+    syn_meta: 0xE5686C,
+    syn_operator: 0x9A9A9A,
+};
+
+/// Orbit Cobalt (formerly "Orbit Minimal", codex-inspired): a deep graphite
+/// canvas with a faint cool cast, cool-gray ink and an electric-blue
+/// interaction accent. Error and success are a step calmer than neon, and
+/// info is slate so it never reads as the accent's links.
+const ORBIT_COBALT: Palette = Palette {
+    background: 0x17181A,
+    surface: 0x121315,
+    surface_secondary: 0x161719,
+    elevated: 0x1E1F22,
+    hover: 0x242528,
+    active: 0x2E3034,
+    selection: 0x1D2B3F,
+    selected_surface: 0x292A2E,
+    selection_fg: 0xEEEFF2,
+    border: 0x2E3034,
+    border_subtle: 0x26272B,
+    text: 0xEEEFF2,
+    text_secondary: 0xB0B2B8,
+    text_muted: 0x989BA2,
+    text_disabled: 0x5B5E64,
+    success: 0x4CC07E,
+    error: 0xEE5A55,
+    error_hover: 0xF5716C,
     error_fg: 0x111111,
     accent: 0x339CFF,
     accent_hover: 0x4FA8FF,
     accent_pressed: 0x2B8AE6,
     accent_fg: 0x111111,
-    accent_text: 0x5EAEFF,
+    accent_text: 0x6BB0F5,
     focus_ring: 0x6EA0FF,
     action: 0xF1F1F1,
     action_hover: 0xFFFFFF,
     action_pressed: 0xE4E4E4,
     action_fg: 0x111111,
     warning: 0xD9B45D,
-    info: 0x65A4E8,
-    assistant_text: 0xE8E8E8,
-    code_bg: 0x101010,
-    code_text: 0xE7E7E7,
+    info: 0x8AA8C9,
+    assistant_text: 0xE6E7EA,
+    code_bg: 0x0F1012,
+    code_text: 0xE6E7EA,
     // Syntax keeps the editor's cool-blue keywords with semantic green/amber.
-    syn_string: 0x40C977,
+    syn_string: 0x4CC07E,
     syn_number: 0xD9B45D,
-    syn_function: 0xFFFFFF,
+    syn_function: 0xF6F7F9,
     syn_type: 0xD7D7D7,
     syn_comment: 0x888888,
-    syn_literal: 0x5EAEFF,
-    syn_meta: 0xF06A6A,
+    syn_literal: 0x6BB0F5,
+    syn_meta: 0xEE6A66,
     syn_operator: 0x8A8A8A,
 };
 
@@ -1273,22 +1340,25 @@ const FLEXOKI_LIGHT: Palette = Palette {
     syn_operator: 0xAF3029,
 };
 
-/// Flexoki — ported from OpenChamber's `flexoki-dark`.
+/// Flexoki — ported from OpenChamber's `flexoki-dark`. The secondary and muted
+/// inks are Flexoki's own base-300 / base-400 (the port had them inverted, so
+/// "secondary" read dimmer than "muted"), and the pressed step is ui-2 rather
+/// than a jump that left labels below AA.
 const FLEXOKI: Palette = Palette {
     background: 0x171515,
     surface: 0x1C1B1A,
     surface_secondary: 0x201E1D,
     elevated: 0x252221,
-    hover: 0x2D2B2B,
-    active: 0x3E3B3B,
+    hover: 0x2B2928,
+    active: 0x343331,
     selection: 0x26242C,
     selected_surface: 0x302E2E,
     selection_fg: 0xCECDC3,
     border: 0x2D2C2A,
     border_subtle: 0x2B2827,
     text: 0xCECDC3,
-    text_secondary: 0x9A9893,
-    text_muted: 0xA6A6A2,
+    text_secondary: 0xB7B5AC,
+    text_muted: 0x9F9D96,
     text_disabled: 0x5A5855,
     success: 0xA0AF54,
     error: 0xD96A60,
@@ -1298,9 +1368,10 @@ const FLEXOKI: Palette = Palette {
     accent_hover: 0xDE8044,
     accent_pressed: 0xC76322,
     accent_fg: 0x171515,
-    // One step lighter than `accent`: Flexoki's row and hover washes are grey,
-    // and the ported burnt orange only clears 4.5:1 on them at this step.
-    accent_text: 0xDE8044,
+    // Flexoki's orange-300, one step lighter than `accent`: the row and
+    // pressed washes are grey, and the burnt orange only clears 4.5:1 on all
+    // of them at this step.
+    accent_text: 0xEC8B49,
     focus_ring: 0xDA702C,
     action: 0xDA702C,
     action_hover: 0xDE8044,
@@ -1342,9 +1413,9 @@ const OPERATIONAL: Palette = Palette {
     text_secondary: 0xA2A4A7,
     text_muted: 0x8A8C90,
     text_disabled: 0x5C5F63,
-    success: 0x36C979,
-    error: 0xF0444E,
-    error_hover: 0xFF6B73,
+    success: 0x3FC07D,
+    error: 0xE5555E,
+    error_hover: 0xEE6E76,
     error_fg: 0x171A11,
     accent: 0xC5F34A,
     accent_hover: 0xD4FA6A,
@@ -1356,12 +1427,12 @@ const OPERATIONAL: Palette = Palette {
     action_hover: 0xD4FA6A,
     action_pressed: 0xACD936,
     action_fg: 0x171A11,
-    warning: 0xF5A623,
-    info: 0x65A4E8,
+    warning: 0xE8A63A,
+    info: 0x7FA3CC,
     assistant_text: 0xE6E7E8,
     code_bg: 0x0C0E0F,
     code_text: 0xE6E7E8,
-    syn_string: 0x36C979,
+    syn_string: 0x3FC07D,
     syn_number: 0xF5B95C,
     syn_function: 0xE6E7E8,
     syn_type: 0xC6C9CD,
@@ -1421,7 +1492,9 @@ const OPERATIONAL_LIGHT: Palette = Palette {
 };
 
 /// Orbit Onyx: a near-black palette with a lavender accent. Readable ink and
-/// interaction steps are tuned to satisfy Orbit's contrast contracts.
+/// interaction steps are tuned to satisfy Orbit's contrast contracts. Text
+/// selection is a lavender wash of its own (it once equalled `hover`, so a
+/// selection on a hovered row vanished), and info is slate, not the accent.
 const ORBIT_ONYX: Palette = Palette {
     background: 0x010102,
     surface: 0x111216,
@@ -1429,7 +1502,7 @@ const ORBIT_ONYX: Palette = Palette {
     elevated: 0x1B1C20,
     hover: 0x202126,
     active: 0x282A2E,
-    selection: 0x202126,
+    selection: 0x272A42,
     selected_surface: 0x24262A,
     selection_fg: 0xF7F8F8,
     border: 0x23252A,
@@ -1440,8 +1513,8 @@ const ORBIT_ONYX: Palette = Palette {
     text_muted: 0x969BA4,
     text_disabled: 0x62666D,
     success: 0x27A644,
-    error: 0xF87171,
-    error_hover: 0xFF8B8B,
+    error: 0xEE7878,
+    error_hover: 0xF58D8D,
     error_fg: 0x0F0F1A,
     accent: 0x828FFF,
     accent_hover: 0x9AA3FF,
@@ -1454,18 +1527,18 @@ const ORBIT_ONYX: Palette = Palette {
     action_hover: 0x5662C6,
     action_pressed: 0x4C58B8,
     action_fg: 0xFFFFFF,
-    warning: 0xFBBF24,
-    info: 0x828FFF,
+    warning: 0xEDBD45,
+    info: 0x8C9BB8,
     assistant_text: 0xF7F8F8,
     code_bg: 0x17181C,
     code_text: 0xF7F8F8,
     syn_string: 0x27A644,
-    syn_number: 0xFBBF24,
+    syn_number: 0xEDBD45,
     syn_function: 0x828FFF,
     syn_type: 0x9AA3FF,
     syn_comment: 0x8A8F98,
     syn_literal: 0x828FFF,
-    syn_meta: 0xF87171,
+    syn_meta: 0xEE7878,
     syn_operator: 0xD0D6E0,
 };
 
@@ -1476,6 +1549,7 @@ fn palette(id: ThemeId) -> Palette {
         ThemeId::OrbitPaper => ORBIT_PAPER,
         ThemeId::OrbitContrast => ORBIT_CONTRAST,
         ThemeId::OrbitDarker => ORBIT_DARKER,
+        ThemeId::OrbitCarbon => ORBIT_CARBON,
         ThemeId::OrbitCobalt => ORBIT_COBALT,
         ThemeId::OrbitAzure => ORBIT_AZURE,
         ThemeId::Flexoki => FLEXOKI,
@@ -2522,6 +2596,7 @@ mod tests {
             vec![
                 "Orbit",
                 "Orbit Darker",
+                "Orbit Carbon",
                 "Orbit Cobalt",
                 "Orbit Azure",
                 "Flexoki",

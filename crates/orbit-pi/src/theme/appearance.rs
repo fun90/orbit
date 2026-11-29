@@ -756,6 +756,7 @@ mod tests {
             vec![
                 ThemeId::Orbit,
                 ThemeId::OrbitDarker,
+                ThemeId::OrbitCarbon,
                 ThemeId::OrbitCobalt,
                 ThemeId::OrbitAzure,
                 ThemeId::Flexoki,

@@ -193,7 +193,7 @@ primary action to the neutral `action` step instead. Everything else is ink on c
 at four weights of emphasis.
 
 The system is monochrome-by-default with semantic color reserved for state, so a
-screenshot in any of the thirteen palettes still reads as Orbit. Depth is delivered by
+screenshot in any of the fourteen palettes still reads as Orbit. Depth is delivered by
 hairlines and tonal steps rather than shadows; floating surfaces use restrained
 shadows, with the existing composer contact-shadow treatment as an exception.
 
@@ -211,7 +211,7 @@ shadows, with the existing composer contact-shadow treatment as an exception.
   Shapes, control heights, caption size and elevation are the same everywhere — a
   palette changes color, not geometry. Every value is read from `theme::get(cx)`,
   never hardcoded.
-- Thirteen palettes, chosen by sight: Appearance shows a Dark and a Light gallery of
+- Fourteen palettes, chosen by sight: Appearance shows a Dark and a Light gallery of
   thumbnails painted from each palette, so a choice is made by looking, not by reading
   a catalog-sized list.
 
@@ -333,7 +333,7 @@ The composer paints two inline token roles. They are read as content — sibling
 - **`@file`** takes the accent's complement (`mention_file`), so a reference never reads as
   a command.
 
-Both are derived in `Theme`, so all thirteen palettes stay legible without per-palette tuning.
+Both are derived in `Theme`, so all fourteen palettes stay legible without per-palette tuning.
 
 ## Typography
 
@@ -357,12 +357,14 @@ is Latin + punctuation + box-drawing + powerline), so a picked face never
 depends on the OS. The bundled IBM Plex Sans and Lilex faces stay in the list
 under their own names (their gpui aliases are `.ZedSans` / `.ZedMono`).
 
-**The Palette Catalog.** `ThemeId::ALL` ships thirteen palettes: Orbit's own family plus
-Flexoki, Orbit Onyx, and the two Operational palettes — seven dark (Orbit, Orbit Darker,
-Orbit Cobalt, Orbit Azure, Flexoki, Orbit Onyx, Operational) and six light (Orbit Light,
+**The Palette Catalog.** `ThemeId::ALL` ships fourteen palettes: Orbit's own family plus
+Flexoki, Orbit Onyx, and the two Operational palettes — eight dark (Orbit, Orbit Darker,
+Orbit Carbon, Orbit Cobalt, Orbit Azure, Flexoki, Orbit Onyx, Operational) and six light (Orbit Light,
 Orbit Azure Light, Orbit Paper, Orbit Contrast, Flexoki Light, Operational Light), all in
 one design system. The blue design is **Orbit Azure** (dark) and **Orbit Azure Light**; the
-original ember palette is simply **Orbit** / **Orbit Light**. Settings → Appearance →
+original ember palette is simply **Orbit** / **Orbit Light**. **Orbit Carbon** is the
+neutral one: untinted carbon greys with the sidebar a step below the canvas, bright
+two-level ink, and a cyan accent. Settings → Appearance →
 **Theme** shows the appearance as three picture cards (Light, Dark, and a split System
 card), then a **Dark themes** and a **Light themes** gallery: four-column grids of
 thumbnails, each a miniature workbench painted from that palette with the chosen accent.
@@ -411,15 +413,17 @@ Light/Dark/System and paints the palette remembered for that appearance.
 | `accent_fg` | `#171A11` | `#FFFFFF` |
 | `accent_text` | `#C5F34A` | `#4D6716` |
 | `focus_ring` | `#C5F34A` | `#5C791C` |
-| `success` | `#36C979` | `#187847` |
-| `warning` | `#F5A623` | `#94600D` |
-| `error` | `#F0444E` | `#C4313D` |
-| `info` | `#65A4E8` | `#2864A8` |
+| `success` | `#3FC07D` | `#187847` |
+| `warning` | `#E8A63A` | `#94600D` |
+| `error` | `#E5555E` | `#C4313D` |
+| `info` | `#7FA3CC` | `#2864A8` |
 
 A few values are deliberately corrected from the first draft for contrast: dark
 `text_muted` is lightened to clear 4.5:1 on elevated panels and selected rows, dark
 `text_secondary` is lifted slightly to clear 4.5:1 on the text-selection wash, and light
-`text_muted` is darkened to clear 4.5:1 on the canvas and selected rows. Operational light's `surface_elevated` is a hair
+`text_muted` is darkened to clear 4.5:1 on the canvas and selected rows. The dark status
+colours are a step less saturated than the draft (error, warning, success) and info is a
+slate blue, so they reinforce a label without out-shouting the lime accent. Operational light's `surface_elevated` is a hair
 off white so the shared light toggle knob stays visible on its off track. The row wash
 is its own `surface_selected` role: the Orbit family sets it equal to `selection`, so existing
 palettes are pixel-identical, while Operational gets the olive-tinted selected row.
@@ -550,7 +554,7 @@ under one grammar — ordered dither, the same screen the wallpaper's `Dither` e
   wash:** the accent appears only as the dots' ink, at 32/42/52% of its own alpha across
   the ladder, so a full page still reads as the theme's canvas carrying a texture rather
   than an accent-tinted slab. That keeps it a paper texture, never a second content layer,
-  and works in all thirteen palettes without a per-palette asset.
+  and works in all fourteen palettes without a per-palette asset.
 - **The monogram is screened into that field.** Where the app mark sits — in the band of
   open grain under the centered composer column, at `MARK_CY` — the same screen takes over its
   shape: a coverage
@@ -803,7 +807,7 @@ receiving keyboard input." They must remain visually distinct.
   writes `selection_fg`.
 - Hover fills `surface_hover`; pressed fills `surface_active`. Neither may equal the
   selected fill in any palette — `interaction_states_never_collide` holds this over all
-  thirteen.
+  fourteen.
 - A focused selected row adds the ring without changing its fill.
 
 ### The State Contract
@@ -1798,13 +1802,13 @@ frames       shared component shells          app/helpers.rs
 
 ### Palettes
 
-Thirteen palettes, two modes, one design system. Geometry is shared across all of
+Fourteen palettes, two modes, one design system. Geometry is shared across all of
 them; `themes_for(mode)` is the single ordering both the gallery tiles and the keyboard
 handler resolve through.
 
 | Appearance | Palettes |
 | -- | -- |
-| Dark | Orbit, Orbit Darker, Orbit Cobalt, Orbit Azure, Flexoki, Orbit Onyx, Operational |
+| Dark | Orbit, Orbit Darker, Orbit Carbon, Orbit Cobalt, Orbit Azure, Flexoki, Orbit Onyx, Operational |
 | Light | Orbit Light, Orbit Azure Light, Orbit Paper, Orbit Contrast, Flexoki Light, Operational Light |
 
 `AppearanceMode::System` follows the OS appearance live; an explicit Light or Dark
@@ -1855,7 +1859,7 @@ these tests, which run over every shipped palette:
   `selection_rows_keep_their_metadata_readable`,
   `every_theme_holds_its_surface_grammar`.
 - Interaction states — `interaction_states_never_collide` (hover, pressed and selected are
-  three different colours in all thirteen palettes).
+  three different colours in all fourteen palettes).
 - Motion — `motion_roles_fill_the_spec_bands`,
   `motion_collapses_to_nothing_under_reduce_motion`,
   `the_motion_preference_resolves_in_one_place`.
@@ -1917,7 +1921,7 @@ performance, and visual restraint make long agent sessions feel natural.
 
 ### Do:
 - **Do** read every color, size, and radius from `theme::get(cx)`; add a role to
-  `Palette` when a new semantic need appears so all thirteen palettes stay legible.
+  `Palette` when a new semantic need appears so all fourteen palettes stay legible.
 - **Do** use hairlines and whitespace to separate sections; reserve rounded bordered
   surfaces for objects that are conceptually singular (composer, metric board, popover).
 - **Do** keep control heights on the `ButtonSize` scale (22 / 28 / 32px) so a

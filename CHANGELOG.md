@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **New Orbit Carbon dark theme.** A neutral dark palette: untinted carbon
+  greys with the sidebar a step darker than the page, bright titles with a
+  light grey secondary text, a cyan accent, soft teal-green and amber status
+  colours, and light primary buttons. Pick it from Settings → Appearance →
+  Dark theme. The theme dropdowns now show up to eight rows before scrolling,
+  so the whole dark list fits.
+
 - **Calmer Orbit Azure dark palette.** The default dark theme now uses
   cool-tinted graphite neutrals and a deeper, less saturated blue accent.
   Secondary and muted text are now clearly different shades, dividers inside
@@ -14,6 +21,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Info badges use a slate blue so they no longer look like links, and code
   literals use the palette's blue instead of a leftover orange. Contrast still
   meets every floor the theme tests check. Orbit Azure Light is unchanged.
+
+- **Refined dark themes.** Orbit, Orbit Darker, Orbit Cobalt, Flexoki,
+  Operational and Orbit Onyx keep their accents but get cleaner colours:
+  - Orbit and Orbit Darker have a faint warm cast that matches the ember
+    accent, an ember-tinted text selection, and a rose error colour that no
+    longer looks like the accent. Orbit's sidebar now sits a visible step
+    below the canvas.
+  - Orbit Cobalt has a faint cool cast, a less neon error and success, and a
+    slate info colour.
+  - Flexoki's secondary text was dimmer than its muted text; both now use
+    Flexoki's own base colours in the right order, and pressed rows no longer
+    drop labels below readable contrast.
+  - Operational's status colours are a step calmer, and Orbit Onyx's text
+    selection no longer disappears on a hovered row.
+  Secondary and muted text are clearly separate shades in every one.
 
 - **Dividers inside cards and menus show in every theme.** In Orbit, Orbit
   Darker, Orbit Cobalt, Flexoki, Operational and Orbit Onyx, and in Orbit
