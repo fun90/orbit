@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Glass Markdown tables.** Tables in the transcript (and anywhere else
+  Markdown renders) now sit on the same frosted card as code blocks and tool
+  cards instead of a bare outline over the wallpaper. Light themes, Reduce
+  Transparency and Increase Contrast keep the clear outlined table.
+
 - **New Orbit Carbon dark theme.** A neutral dark palette: untinted carbon
   greys with the sidebar a step darker than the page, bright titles with a
   light grey secondary text, a cyan accent, soft teal-green and amber status

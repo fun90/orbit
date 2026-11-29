@@ -352,7 +352,9 @@ Contrast keep the opaque card. Build it only through the shared helpers:
 `SurfaceExt::inspector_card` for a transcript card (a Markdown code block or
 Mermaid diagram takes it through `code_block_surface`, on the code well's
 `inspector_well(code_bg)` fill, and keeps its opaque hairline card where glass
-is off; fill otherwise from
+is off; a Markdown table takes it through `table_surface`, on the
+transcript card tint, and keeps its clear hairline card where glass is off,
+its header wash rounded to `inspector_inner_radius`; fill otherwise from
 `frosted_transcript_fill` → `Theme::inspector_fill`), `SurfaceExt::dock_card`
 for a dock frame with its root on `Theme::dock_canvas`, and
 `Theme::inspector_well` for a text well inside a card (a tool call's command

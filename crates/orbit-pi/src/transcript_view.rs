@@ -11407,6 +11407,10 @@ fn render_table(
             .flex_none()
             .flex()
             .bg(theme.overlay)
+            // The header wash reaches the card's top edge: round it
+            // concentric with the card so its square corners never cut
+            // through the card's arc (gpui clips children to a rectangle).
+            .rounded_t(inspector_inner_radius(&theme))
             .children((0..columns).map(|col| {
                 make_cell(
                     header.get(col).map(String::as_str).unwrap_or_default(),
@@ -11440,14 +11444,12 @@ fn render_table(
                 })),
         );
     }
-    div()
+    let frame = div()
         .w(px(table_width + 2.))
         .max_w_full()
         .min_w_0()
-        .overflow_hidden()
-        .rounded(panel::RADIUS.px(&theme))
-        .border_1()
-        .border_color(theme.hairline())
+        .overflow_hidden();
+    table_surface(frame, theme)
         .child(
             div()
                 .id(ElementId::NamedInteger(
@@ -11463,6 +11465,26 @@ fn render_table(
         )
         .into_any_element()
 }
+
+/// The card a Markdown table sits on. Where the transcript's inspector glass
+/// frosts, it is that glass — the same tint as a tool or summary card
+/// ([`frosted_transcript_fill`]) over a blurred backdrop, with no outline —
+/// so a table reads as one material with the cards around it instead of a
+/// bare outline over the wallpaper. Where it does not (light palettes,
+/// Reduce Transparency, Increase Contrast, no backdrop pass) it stays the
+/// clear card with its hairline, as before.
+fn table_surface(el: gpui::Div, theme: Theme) -> gpui::Div {
+    if theme.on_page_glass_fill(theme.surface_secondary).is_some()
+        || theme.floating_glass_sigma().is_some()
+    {
+        el.inspector_card(&theme, frosted_transcript_fill(theme))
+    } else {
+        el.rounded(panel::RADIUS.px(&theme))
+            .border_1()
+            .border_color(theme.hairline())
+    }
+}
+
 /// Footer stamp for the changed-files summary: `Today 1:15 PM`,
 /// `Yesterday 6:07 PM`, then a short date (`Sep 6`) once past yesterday.
 fn summary_time_label(millis: i64) -> String {
@@ -11991,6 +12013,34 @@ mod tests {
                     assert_ne!(style.border_color, Some(theme.hairline()));
                 } else {
                     assert_eq!(style.background, Some(theme.code_bg.into()));
+                    assert_eq!(style.border_color, Some(theme.hairline()));
+                }
+            }
+        }
+    }
+
+    /// A table frosts exactly where the transcript's cards do, on their
+    /// tint and with no outline; elsewhere it keeps the clear hairline card.
+    #[test]
+    fn tables_frost_with_the_inspector_glass() {
+        for base in [Theme::dark(), Theme::light()] {
+            for (active, glass) in [(false, false), (false, true), (true, false), (true, true)] {
+                let theme = base.with_wallpaper(theme::SurfaceTreatment {
+                    active,
+                    glass,
+                    card_alpha: 0.8,
+                    ..theme::SurfaceTreatment::OPAQUE
+                });
+                let mut card = table_surface(div(), theme);
+                let style = card.style();
+                if let Some(sigma) = theme.floating_glass_sigma() {
+                    assert_eq!(
+                        style.background,
+                        Some(frosted_transcript_fill(theme).into())
+                    );
+                    assert_eq!(style.border_color, Some(gpui::backdrop_blur_marker(sigma)));
+                } else {
+                    assert_eq!(style.background, None);
                     assert_eq!(style.border_color, Some(theme.hairline()));
                 }
             }
