@@ -63,7 +63,7 @@ colors:
   ink-tertiary-light: "#646464"
   ink-disabled-light: "#A3A3A3"
   hairline-light: "#E5E5E5"
-  hairline-subtle-light: "#EEEEEE"
+  hairline-subtle-light: "#E8E8E8"
   accent-light: "#286CF0"
   accent-text-light: "#1F5DD8"
   action-light: "#286CF0"
@@ -286,7 +286,7 @@ ramp reads as graphite beside the blue accent rather than as flat grey.
 - **Hover** (#2A2B2F / #EBEBEB): pointer feedback only.
 - **Active** (#323438 / #E2E2E2): pressed/open controls; distinct from
   `surface_selected`.
-- **Hairline** (#2C2E32 / #E5E5E5) and **Hairline Subtle** (#2B2C30 / #EEEEEE):
+- **Hairline** (#2C2E32 / #E5E5E5) and **Hairline Subtle** (#2B2C30 / #E8E8E8):
   1px separators, table rules, section boundaries.
 - **Ink** (#E6E7EA / #171717), **Ink Secondary** (#B4B6BB / #525252),
   **Ink Muted** (#9A9DA5 / #646464), **Ink Disabled** (#5D6067 / #A3A3A3).
@@ -315,7 +315,10 @@ see is not feedback. Every palette holds each consecutive step of the ramp —
 against the step below, and never gives `surface_hover` and `surface_selected` the
 same fill. Deepening a step also moves the muted ink floor, because a pressed row is
 one of the washes metadata is read on.
-`every_interaction_step_is_visible_on_its_surface` is the guard.
+`every_interaction_step_is_visible_on_its_surface` is the guard. The same holds for
+hairlines: in every palette `border_subtle` sits at 1.06:1 or better off
+`surface_elevated` (lighter on dark, darker on light), so a rule inside a card or menu
+still shows, and stays quieter than `border` (`every_subtle_hairline_shows_on_raised_surfaces`).
 
 **The Accent-Is-Not-Status Rule.** The accent may never equal `success`, `warning`,
 `error`, or `info`. If the theme's signature hue is also its success or error color,
@@ -397,7 +400,7 @@ Light/Dark/System and paints the palette remembered for that appearance.
 | `surface_selected` (rows) | `#1B2115` | `#EEF3DF` |
 | `selection` (text) | `#303A4B` | `#E1E9D1` |
 | `border` | `#25272A` | `#E1E2DC` |
-| `border_subtle` | `#1B1D20` | `#ECEDE7` |
+| `border_subtle` | `#1F2124` | `#ECEDE7` |
 | `text_primary` | `#E6E7E8` | `#171916` |
 | `text_secondary` | `#A2A4A7` | `#50544D` |
 | `text_muted` | `#8A8C90` | `#6A6E66` |

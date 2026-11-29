@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   literals use the palette's blue instead of a leftover orange. Contrast still
   meets every floor the theme tests check. Orbit Azure Light is unchanged.
 
+- **Dividers inside cards and menus show in every theme.** In Orbit, Orbit
+  Darker, Orbit Cobalt, Flexoki, Operational and Orbit Onyx, and in Orbit
+  Light, Orbit Azure Light, Orbit Paper and Flexoki Light, the quiet divider
+  colour matched (or nearly matched) the card it was drawn on, so separators
+  in menus, popovers and cards were invisible. Each now sits one visible step
+  off the card while staying quieter than the main border.
+
 - **Per-repository Git identity.** Settings → Git Accounts now has an
   *Identity for <project>* section: enter a name and email and **Save for
   this repository** to commit as that identity in the current project only

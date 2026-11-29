@@ -147,7 +147,9 @@ palette or an adjusted hue extends these tests; it does not ship past them.
 consecutive ramp step — `surface_elevated` → `surface_hover` →
 `surface_active` — holds 1.045:1 against the one below in every palette, and
 `surface_hover` never equals `surface_selected`. When you deepen a step, re-check
-the muted ink that is read on top of it.
+the muted ink that is read on top of it. In every palette `border_subtle` holds
+1.06:1 off `surface_elevated` (lighter on dark, darker on light) and stays quieter
+than `border`, so internal rules on raised planes never vanish.
 
 **The Geometry Rule.** A palette never changes geometry. A role change may not
 move a border, a radius, a size or a line height; only the user's font size

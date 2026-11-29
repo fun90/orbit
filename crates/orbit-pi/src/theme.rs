@@ -849,7 +849,7 @@ const ORBIT: Palette = Palette {
     selected_surface: 0x2A2A2A,
     selection_fg: 0xE2E2E2,
     border: 0x2A2A2A,
-    border_subtle: 0x232323,
+    border_subtle: 0x282828,
     text: 0xE2E2E2,
     text_secondary: 0xA3A3A3,
     text_muted: 0x959595,
@@ -896,7 +896,7 @@ const ORBIT_DARKER: Palette = Palette {
     selected_surface: 0x202020,
     selection_fg: 0xF0F0F0,
     border: 0x252525,
-    border_subtle: 0x1B1B1B,
+    border_subtle: 0x202020,
     text: 0xE8E8E8,
     text_secondary: 0xA1A1A1,
     text_muted: 0x909090,
@@ -943,7 +943,7 @@ const ORBIT_COBALT: Palette = Palette {
     selected_surface: 0x262626,
     selection_fg: 0xF1F1F1,
     border: 0x2A2A2A,
-    border_subtle: 0x202020,
+    border_subtle: 0x252525,
     text: 0xF1F1F1,
     text_secondary: 0xA7A7A7,
     text_muted: 0x919191,
@@ -1049,7 +1049,7 @@ const ORBIT_AZURE_LIGHT: Palette = Palette {
     selected_surface: 0xE6E6E6,
     selection_fg: 0x171717,
     border: 0xE5E5E5,
-    border_subtle: 0xEEEEEE,
+    border_subtle: 0xE8E8E8,
     text: 0x171717,
     text_secondary: 0x525252,
     text_muted: 0x646464,
@@ -1096,7 +1096,7 @@ const ORBIT_LIGHT: Palette = Palette {
     selected_surface: 0xE5E5E5,
     selection_fg: 0x242424,
     border: 0xE2E2E2,
-    border_subtle: 0xECECEC,
+    border_subtle: 0xE5E5E5,
     text: 0x242424,
     text_secondary: 0x666666,
     text_muted: 0x646464,
@@ -1143,7 +1143,7 @@ const ORBIT_PAPER: Palette = Palette {
     selected_surface: 0xDFDFE3,
     selection_fg: 0x232327,
     border: 0xE0E0E4,
-    border_subtle: 0xE8E8EB,
+    border_subtle: 0xE2E2E5,
     text: 0x232327,
     text_secondary: 0x5A5A62,
     text_muted: 0x606068,
@@ -1236,7 +1236,7 @@ const FLEXOKI_LIGHT: Palette = Palette {
     selected_surface: 0xD4D2C8,
     selection_fg: 0x282726,
     border: 0xDAD8CE,
-    border_subtle: 0xE6E4D9,
+    border_subtle: 0xDEDCD1,
     text: 0x282726,
     text_secondary: 0x575653,
     text_muted: 0x595752,
@@ -1285,7 +1285,7 @@ const FLEXOKI: Palette = Palette {
     selected_surface: 0x302E2E,
     selection_fg: 0xCECDC3,
     border: 0x2D2C2A,
-    border_subtle: 0x252221,
+    border_subtle: 0x2B2827,
     text: 0xCECDC3,
     text_secondary: 0x9A9893,
     text_muted: 0xA6A6A2,
@@ -1337,7 +1337,7 @@ const OPERATIONAL: Palette = Palette {
     selected_surface: 0x202225,
     selection_fg: 0xE6E7E8,
     border: 0x25272A,
-    border_subtle: 0x1B1D20,
+    border_subtle: 0x1F2124,
     text: 0xE6E7E8,
     text_secondary: 0xA2A4A7,
     text_muted: 0x8A8C90,
@@ -1433,7 +1433,7 @@ const ORBIT_ONYX: Palette = Palette {
     selected_surface: 0x24262A,
     selection_fg: 0xF7F8F8,
     border: 0x23252A,
-    border_subtle: 0x202126,
+    border_subtle: 0x212227,
     text: 0xF7F8F8,
     text_secondary: 0xD0D6E0,
     // The reference subtle ink is too dim on active rows.
@@ -2736,7 +2736,7 @@ mod tests {
             ("surface_hover", light.surface_hover, 0xEBEBEB),
             ("surface_active", light.surface_active, 0xE2E2E2),
             ("border", light.border, 0xE5E5E5),
-            ("border_subtle", light.border_subtle, 0xEEEEEE),
+            ("border_subtle", light.border_subtle, 0xE8E8E8),
             ("text_primary", light.text_primary, 0x171717),
             ("text_secondary", light.text_secondary, 0x525252),
             ("text_muted", light.text_muted, 0x646464),
@@ -2967,6 +2967,35 @@ mod tests {
                 p.hover, p.selected_surface,
                 "{id:?}: hover and selected row share a fill"
             );
+        }
+    }
+
+    /// A rule inside a card, menu or popover is drawn in `border_subtle` on
+    /// `surface_elevated`. When the two collapse (Orbit, Flexoki, Orbit Light
+    /// and Flexoki Light once shipped them identical) every internal divider on
+    /// a raised plane vanishes. The quiet rule must still show there — a step
+    /// lighter on dark, a step darker on light — and stay quieter than the
+    /// region seam (`border`) so the two hairlines keep their ranking.
+    #[test]
+    fn every_subtle_hairline_shows_on_raised_surfaces() {
+        const FLOOR: f64 = 1.06;
+        for id in ThemeId::ALL {
+            let p = palette(id);
+            let (subtle, raised, seam) = (
+                rel_lum(p.border_subtle),
+                rel_lum(p.elevated),
+                rel_lum(p.border),
+            );
+            let step = contrast(p.border_subtle, p.elevated);
+            let (stands_off, quieter) = match id.appearance() {
+                ThemeMode::Dark => (subtle > raised, subtle < seam),
+                ThemeMode::Light => (subtle < raised, subtle > seam),
+            };
+            assert!(
+                stands_off && step >= FLOOR,
+                "{id:?}: border_subtle on a raised surface is only {step:.3}:1"
+            );
+            assert!(quieter, "{id:?}: border_subtle must stay quieter than border");
         }
     }
 
