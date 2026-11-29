@@ -2302,9 +2302,15 @@ impl OrbitApp {
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
         let theme = *theme::get(cx);
+        // Wide: one unbroken line that never shrinks (#199). A wrapping,
+        // shrinkable group could drop its last chip below the others when the
+        // layout pass measured CJK labels a fraction wider than the sizing
+        // pass did, and the card, sized from that pass, left it outside.
+        // Narrow: the group has its own row, where wrapping is the point.
         let modes = div()
             .flex()
-            .flex_wrap()
+            .when(compact, |modes| modes.flex_wrap())
+            .when(!compact, |modes| modes.flex_none())
             .items_center()
             .gap_2()
             .child(self.add_menu_button(cx))

@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   session's main transcript to open it, reveal it in the file manager, copy
   its path, or save a copy of the file.
 
+- **Composer mode chips stay on one line (#199).** With Chinese, Japanese or
+  Korean labels the workflow chip (Ask, Build) could drop below the access
+  chip and out of the composer card, even with room to spare. The chips now
+  hold one line in the wide composer, and a chip label never wraps.
+
 - **Open in Subagents from the row.** Each subagent's row on its card now has
   an icon (tooltip: Open in Subagents) just before its disclosure chevron, so
   the dock is one click away without expanding the card first. The text button
