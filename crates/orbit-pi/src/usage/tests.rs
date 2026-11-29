@@ -1705,3 +1705,50 @@ fn the_pager_lists_every_page_when_few_and_a_window_with_gaps_when_many() {
     assert_eq!(page_window(1, 20), vec![Some(1), Some(2), None, Some(20)]);
     assert_eq!(page_window(20, 20), vec![Some(1), None, Some(19), Some(20)]);
 }
+
+/// The Breakdown chart ranks by tokens whatever the table is sorted by: a
+/// name-sorted table must not turn the chart into an alphabetical list that
+/// leads with idle rows. The search still narrows it.
+#[test]
+fn the_breakdown_chart_keeps_the_token_ranking_and_honours_the_search() {
+    use super::aggregate::{Breakdown, Totals};
+    use super::page::ranked_breakdown_top;
+
+    let tokens = |total: u64| Totals {
+        tokens: TokenCounts {
+            total,
+            ..TokenCounts::default()
+        },
+        ..Totals::default()
+    };
+    let mut big = breakdown_row(0, tokens(900), 0.9);
+    big.label = "zeta".into();
+    let mut mid = breakdown_row(1, tokens(90), 0.09);
+    mid.label = "mu".into();
+    let mut idle = breakdown_row(2, tokens(0), 0.0);
+    idle.label = "alpha".into();
+    // `Breakdown::rows` arrives in the aggregate's token order.
+    let breakdown = Breakdown {
+        rows: vec![big, mid, idle],
+        ..Breakdown::default()
+    };
+
+    let labels = |rows: Vec<super::aggregate::GroupRow>| {
+        rows.into_iter().map(|row| row.label).collect::<Vec<_>>()
+    };
+    assert_eq!(labels(ranked_breakdown_top(&breakdown, "", 8)), ["zeta", "mu", "alpha"]);
+    assert_eq!(labels(ranked_breakdown_top(&breakdown, "", 2)), ["zeta", "mu"]);
+    assert_eq!(labels(ranked_breakdown_top(&breakdown, "a", 8)), ["zeta", "alpha"]);
+}
+
+/// A legend track fills against the leader: the top row is full, the rest
+/// keep their proportion to it, and an empty list draws nothing.
+#[test]
+fn legend_tracks_fill_against_the_leader() {
+    use super::view::legend_fill;
+
+    assert_eq!(legend_fill(600, 600), 1.0);
+    assert_eq!(legend_fill(150, 600), 0.25);
+    assert_eq!(legend_fill(0, 600), 0.0);
+    assert_eq!(legend_fill(0, 0), 0.0);
+}

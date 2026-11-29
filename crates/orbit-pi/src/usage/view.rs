@@ -43,7 +43,7 @@ use crate::ui::popover::{popover_list, PopoverExt};
 use std::rc::Rc;
 
 use gpui::{
-    div, prelude::*, px, AnyElement, App, Context, Corner, ElementId, Entity,
+    div, prelude::*, px, relative, AnyElement, App, Context, Corner, ElementId, Entity,
     FontWeight, Hsla, IntoElement, MouseButton, Pixels, Render, SharedString, Stateful, Window,
 };
 
@@ -95,6 +95,14 @@ const FOUR_KPI_MIN: f32 = 880.;
 
 /// Ranked bars the Breakdown chart shows; the table below carries the rest.
 const CHART_ROWS: usize = 8;
+/// A legend row's name column: this share of the row, never narrower than
+/// the minimum, so names line up down the list and the tracks start together.
+const LEGEND_NAME_SHARE: f32 = 0.3;
+const LEGEND_NAME_MIN: f32 = 180.;
+/// The figure column (value and share), right-aligned so the tracks end
+/// together; the share has its own slot so values align on their last digit.
+const LEGEND_FIGURES_MIN: f32 = 112.;
+const LEGEND_SHARE_W: f32 = 44.;
 
 impl Render for UsagePage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -2817,6 +2825,7 @@ impl UsagePage {
         if rows.is_empty() {
             chart = chart.child(empty_line(&tr!("usage.no_usage_in_range"), theme));
         }
+        let leader = rows.iter().map(|row| row.totals.tokens.total).max().unwrap_or(0);
         for row in rows {
             let fraction = if total > 0 {
                 row.totals.tokens.total as f64 / total as f64
@@ -2839,6 +2848,7 @@ impl UsagePage {
                         sub: row.sub.clone(),
                         value: format::compact(row.totals.tokens.total),
                         fraction,
+                        bar: legend_fill(row.totals.tokens.total, leader),
                         selected,
                     },
                     theme,
@@ -2878,6 +2888,7 @@ impl UsagePage {
         if rows.is_empty() {
             chart = chart.child(empty_line(&tr!("usage.no_tool_calls_in_range"), theme));
         }
+        let leader = rows.iter().map(|row| row.calls).max().unwrap_or(0);
         for row in rows {
             let fraction = if total > 0 {
                 row.calls as f64 / total as f64
@@ -2903,6 +2914,7 @@ impl UsagePage {
                         sub: Some(row.class.label()),
                         value: format::count(row.calls),
                         fraction,
+                        bar: legend_fill(row.calls, leader),
                         selected: false,
                     },
                     theme,
@@ -3475,14 +3487,15 @@ impl UsagePage {
     fn tool_columns(&self) -> Vec<Column> {
         let hidden = self.breakdown_hidden_columns();
         let is_hidden = |id: &'static str| hidden.contains(&id);
-        let measures: [(&'static str, &'static str, f32); 4] = [
-            ("calls", "Calls", 76.),
-            ("errors", "Errors", 80.),
-            ("avg", "Avg", 76.),
-            ("max", "Max", 76.),
+        // The same localized labels as the Columns picker.
+        let measures: [(&'static str, String, f32); 4] = [
+            ("calls", tr!("usage.col_calls"), 76.),
+            ("errors", tr!("usage.metric_errors"), 80.),
+            ("avg", tr!("usage.col_avg"), 76.),
+            ("max", tr!("usage.col_max"), 76.),
         ];
         let mut fixed = 0.;
-        for (id, _, default) in measures {
+        for (id, _, default) in &measures {
             if !is_hidden(id) {
                 fixed += default;
             }
@@ -4465,21 +4478,36 @@ fn retry_note(theme: Theme) -> AnyElement {
 pub(crate) use crate::ui::style::text::num_font;
 
 /// One row of a breakdown legend, shared by every breakdown tab: the row's
-/// glyph, its name and scope, the figure and its share, and a track whose fill
-/// is the share — bklit's legend with progress bars.
+/// glyph, its name and scope, a track, and the figure with its share.
 struct LegendRow {
     glyph: (SharedString, Hsla),
     label: String,
     sub: Option<String>,
     value: String,
-    /// Share of the breakdown's total, 0..=1.
+    /// Share of the breakdown's total, 0..=1 — the figure beside the value.
     fraction: f64,
+    /// The track's fill, 0..=1: the row's value against the leader's, so the
+    /// top row fills the track and the rest read against it.
+    bar: f64,
     /// The row's key is in the page's scope.
     selected: bool,
 }
 
-/// A legend row is one click target. Hover washes it at once and a row in scope
-/// keeps its wash; neither transitions, so reading the list never waits.
+/// The track's fill for a row: its value against the leader's (the largest in
+/// the list). Bars stay proportional to one another, and a dimension whose
+/// leader holds 12% no longer draws eight near-empty tracks.
+pub(super) fn legend_fill(value: u64, leader: u64) -> f64 {
+    if leader == 0 {
+        0.0
+    } else {
+        (value as f64 / leader as f64).clamp(0.0, 1.0)
+    }
+}
+
+/// A legend row is one click target on one line — glyph and name, the track
+/// between them and the figure, then value and share — so the eye runs from
+/// a name to its number along its own bar. Hover washes it at once and a row
+/// in scope keeps its wash; neither transitions, so reading never waits.
 fn legend_row(
     id: SharedString,
     row: LegendRow,
@@ -4487,9 +4515,11 @@ fn legend_row(
     reduced_motion: bool,
 ) -> Stateful<gpui::Div> {
     let (path, color) = row.glyph;
-    let bar = legend_bar(&id, row.fraction, theme.accent, theme, reduced_motion);
-    let head = div()
-        .w_full()
+    let bar = legend_bar(&id, row.bar, theme.accent, theme, reduced_motion);
+    let name = div()
+        .flex_none()
+        .w(relative(LEGEND_NAME_SHARE))
+        .min_w(px(LEGEND_NAME_MIN))
         .flex()
         .items_center()
         .gap(DynamicSpacing::Base08.px(&theme))
@@ -4519,26 +4549,30 @@ fn legend_row(
                         .text_color(theme.text_muted)
                         .child(sub)
                 })),
+        );
+    let figures = div()
+        .flex_none()
+        .min_w(px(LEGEND_FIGURES_MIN))
+        .flex()
+        .justify_end()
+        .items_baseline()
+        .gap(DynamicSpacing::Base06.px(&theme))
+        .font(num_font())
+        .child(
+            div()
+                .text_size(TextSize::Small.px(&theme))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(theme.text_primary)
+                .child(row.value),
         )
         .child(
             div()
-                .flex_none()
+                .w(px(LEGEND_SHARE_W))
                 .flex()
-                .items_baseline()
-                .gap(DynamicSpacing::Base06.px(&theme))
-                .font(num_font())
-                .child(
-                    div()
-                        .text_size(TextSize::Small.px(&theme))
-                        .text_color(theme.text_primary)
-                        .child(row.value),
-                )
-                .child(
-                    div()
-                        .text_size(TextSize::XSmall.px(&theme))
-                        .text_color(theme.text_muted)
-                        .child(format::share(row.fraction)),
-                ),
+                .justify_end()
+                .text_size(TextSize::XSmall.px(&theme))
+                .text_color(theme.text_muted)
+                .child(format::share(row.fraction)),
         );
     div()
         .id(id)
@@ -4547,13 +4581,14 @@ fn legend_row(
         .py(DynamicSpacing::Base06.px(&theme))
         .rounded(Radius::Medium.px(&theme))
         .flex()
-        .flex_col()
-        .gap(DynamicSpacing::Base06.px(&theme))
+        .items_center()
+        .gap(DynamicSpacing::Base16.px(&theme))
         .cursor_pointer()
         .when(row.selected, |wash| wash.bg(theme.selected_wash()))
         .hover_state(&theme)
-        .child(head)
-        .child(bar)
+        .child(name)
+        .child(div().flex_1().min_w_0().child(bar))
+        .child(figures)
 }
 
 /// A legend row's share track. The fill grows from nothing on mount (the page's

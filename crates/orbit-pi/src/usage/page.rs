@@ -649,8 +649,13 @@ impl BreakdownSort {
     pub fn width(self) -> f32 {
         match self {
             Self::Name => 160.,
-            Self::Requests | Self::AvgResponse => 92.,
-            Self::Tokens | Self::ErrorRate => 88.,
+            // Each fits its English header beside the sort caret (which sits
+            // in the cell's padding); a longer translation truncates and the
+            // header's tooltip carries the full label.
+            Self::AvgResponse => 112.,
+            Self::ErrorRate => 96.,
+            Self::Requests => 92.,
+            Self::Tokens => 88.,
             Self::Input | Self::Output | Self::Cache | Self::Cost => 80.,
             Self::Share => 72.,
         }
@@ -2236,24 +2241,17 @@ impl UsagePage {
     fn filtered_breakdown_rows(&self, breakdown: &Breakdown, cx: &App) -> Vec<GroupRow> {
         let needle = self.breakdown_search.read(cx).text().trim().to_lowercase();
         let mut rows = self.sorted_breakdown_rows(breakdown);
-        if !needle.is_empty() {
-            rows.retain(|row| {
-                row.label.to_lowercase().contains(&needle)
-                    || row
-                        .sub
-                        .as_deref()
-                        .is_some_and(|sub| sub.to_lowercase().contains(&needle))
-            });
-        }
+        rows.retain(|row| breakdown_row_matches(row, &needle));
         rows
     }
 
-    /// The ranked top rows of one token dimension for its chart: the filtered
-    /// set, still in rank order, trimmed to `limit`.
+    /// The ranked top rows of one token dimension for its chart: the search
+    /// narrows them, but they stay in the aggregate's token ranking whatever
+    /// the table below is sorted by, so the chart always shows the biggest
+    /// consumers first.
     pub fn breakdown_top(&self, breakdown: &Breakdown, limit: usize, cx: &App) -> Vec<GroupRow> {
-        let mut rows = self.filtered_breakdown_rows(breakdown, cx);
-        rows.truncate(limit);
-        rows
+        let needle = self.breakdown_search.read(cx).text().trim().to_lowercase();
+        ranked_breakdown_top(breakdown, &needle, limit)
     }
 
     /// The filtered, paged rows of one token dimension, with totals over the
@@ -2632,4 +2630,27 @@ impl Prefs {
         });
         let _ = std::fs::write(path, payload.to_string());
     }
+}
+
+/// Whether a breakdown row matches the breakdown search (already lowercased
+/// and trimmed; empty matches every row): its label or its secondary line.
+fn breakdown_row_matches(row: &GroupRow, needle: &str) -> bool {
+    needle.is_empty()
+        || row.label.to_lowercase().contains(needle)
+        || row
+            .sub
+            .as_deref()
+            .is_some_and(|sub| sub.to_lowercase().contains(needle))
+}
+
+/// The chart's rows: the first `limit` matches in the aggregate's own token
+/// ranking (`Breakdown::rows` is sorted by total), never the table's sort.
+pub(super) fn ranked_breakdown_top(breakdown: &Breakdown, needle: &str, limit: usize) -> Vec<GroupRow> {
+    breakdown
+        .rows
+        .iter()
+        .filter(|row| breakdown_row_matches(row, needle))
+        .take(limit)
+        .cloned()
+        .collect()
 }

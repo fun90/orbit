@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Clearer Usage breakdown.** The ranked list above the Breakdown table now
+  always ranks by tokens (calls on Tools), even when the table is sorted by
+  name, so it no longer leads with idle models. Each row is one line — name,
+  bar, value and share — and the bars scale to the top row so smaller shares
+  stay readable. Table headers no longer cut off ("Reques", "Error r"): the
+  sort arrow sits in the cell's padding, two columns are wider, and every
+  header shows its full name on hover. The Tools table's headers are now
+  translated, and "This page" is capitalized like "Filtered totals".
+
 - **Glass Markdown tables.** Tables in the transcript (and anywhere else
   Markdown renders) now sit on the same frosted card as code blocks and tool
   cards instead of a bare outline over the wallpaper. Light themes, Reduce
