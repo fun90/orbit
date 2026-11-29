@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Your messages use the same frosted glass as the cards.** A sent message
+  in the chat now frosts wherever the tool, summary and table cards do,
+  including dark themes with no wallpaper, instead of staying a solid block
+  beside them. Light themes and Reduce Transparency keep it solid.
+
 - **Clearer Usage breakdown.** The ranked list above the Breakdown table now
   always ranks by tokens (calls on Tools), even when the table is sorted by
   name, so it no longer leads with idle models. Each row is one line — name,

@@ -310,7 +310,8 @@ keyboard handling and state remain owned by each surface.
 
 **Inspector glass** (approved 2026-11-20) is the material of the surfaces a
 developer reads a run through: the transcript's cards (open or failed tool
-calls, delegations, questions, summaries) and the right-dock cards (session
+calls, delegations, questions, summaries), the reader's sent-message bubble
+(tinted from `surface_elevated`, no outline), and the right-dock cards (session
 details, Review, Explorer). Inside an expanded activity group, a thought and a
 settled tool call are **flat rows** on the group's rail (approved 2026-11-21):
 no fill, a bare `IconSize::Small` glyph in muted ink (no tinted tile), a Medium

@@ -1673,18 +1673,6 @@ impl Theme {
             .unwrap_or_else(|| self.inspector_fill(self.surface_secondary))
     }
 
-    /// `base` as the card tint only while wallpaper glass actually frosts
-    /// behind it, and exactly `base` otherwise — for a surface whose text must
-    /// never sit over a sharp picture (the composer, the reader's bubble, a
-    /// code plane inside a frosted card).
-    pub fn glass_fill(self, base: Hsla) -> Hsla {
-        if self.glass_sigma().is_some() {
-            self.card_fill(base)
-        } else {
-            base
-        }
-    }
-
     // ── Inspector glass ────────────────────────────────────────────────
     // The material of the surfaces a developer reads a run through: the
     // transcript's cards (tool calls, thoughts, delegations, history) and the

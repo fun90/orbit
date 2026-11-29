@@ -119,20 +119,6 @@ pub(crate) trait SurfaceExt: Styled + ParentElement + Sized {
         }
     }
 
-    /// A rounded card with no edge (the reader's message bubble): the panel
-    /// corner and [`Theme::glass_fill`] of `base`, frosted only while
-    /// wallpaper glass is on. Unlike [`Self::card_surface`] it draws no
-    /// hairline; unlike [`Self::frosted_pane`] it is card-shaped.
-    fn edgeless_card(self, theme: &Theme, base: Hsla) -> Self {
-        let el = self
-            .rounded(crate::theme::tokens::panel::RADIUS.px(theme))
-            .bg(theme.glass_fill(base));
-        match theme.glass_sigma() {
-            Some(sigma) => el.border_color(gpui::backdrop_blur_marker(sigma)),
-            None => el,
-        }
-    }
-
     /// An inspector card in the transcript (a tool call, a thought, a
     /// delegation): the panel corner, frosted under the inspector rule
     /// ([`Theme::inspector_fill`]). It draws **no outline and no edge
@@ -382,26 +368,6 @@ mod tests {
         let start = usage.find("fn skeleton(").expect("usage skeleton");
         let skeleton = &usage[start..start + 6000];
         assert!(!skeleton.contains(".bg(theme.surface_secondary)"));
-    }
-
-    /// The bubble shape: glass tint and frost only while glass is on, the
-    /// opaque base everywhere else, and never a hairline of its own.
-    #[test]
-    fn edgeless_card_is_glass_only_with_active_glass() {
-        for base in [Theme::dark(), Theme::light()] {
-            for (active, glass) in [(false, false), (false, true), (true, false), (true, true)] {
-                let theme = base.with_wallpaper(treatment(active, true, glass));
-                let mut card = div().edgeless_card(&theme, theme.surface_elevated);
-                let style = card.style();
-                assert_eq!(style.background, Some(theme.glass_fill(theme.surface_elevated).into()));
-                assert!(style.border_widths.left.is_none(), "no hairline");
-                if active && glass {
-                    assert!(theme.glass_fill(theme.surface_elevated).a < 1.0);
-                } else {
-                    assert_eq!(theme.glass_fill(theme.surface_elevated), theme.surface_elevated);
-                }
-            }
-        }
     }
 
     /// Material decided at a call site instead of by the theme: hand-mixed

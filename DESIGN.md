@@ -571,9 +571,9 @@ under one grammar — ordered dither, the same screen the wallpaper's `Dither` e
   effect pixel size, and a **black** overlay — never a palette tint, which washed a bright
   picture out while claiming to dim it. Hero mode paints it only in the main column;
   full-window mode paints it behind the sidebar too, with translucent surfaces above.
-  The reader's own message bubble is frosted glass while wallpaper glass is on (the
-  contrast-floored card tint over a blurred backdrop) and opaque otherwise. The
-  transcript's cards and the dock cards are **inspector glass** (below): they frost
+  The reader's own message bubble is inspector glass like the cards beside it (tinted
+  from `surface_elevated`, `user_bubble_fill`): it frosts wherever they do and is opaque
+  otherwise. The transcript's cards and the dock cards are **inspector glass** (below): they frost
   over a wallpaper, and in dark palettes over the bare workbench too; a tool card's
   terminal plane is a recessed well at its own contrast floor, not a second layer of
   glass. The chat composer uses contrast-adjusted floating glass in dark palettes,
@@ -607,7 +607,8 @@ Both are the page's floor, not an illustration: nothing on the page depends on t
 the chat page has neither.
 
 **Inspector glass.** The surfaces a developer reads a run through — open or failed
-tool calls, delegation, question and summary cards in the transcript, and the session-details,
+tool calls, delegation, question and summary cards and the reader's message bubble in the
+transcript, and the session-details,
 Review and Explorer docks — share one material. It frosts under the floating rule:
 over a wallpaper at `GLASS_BLUR` with the user's card tint; with no wallpaper, in dark
 palettes on a renderer with a backdrop pass, at `FLOATING_GLASS_BLUR` with the tint at

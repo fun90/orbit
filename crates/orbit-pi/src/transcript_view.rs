@@ -87,6 +87,21 @@ fn frosted_transcript_fill(theme: Theme) -> Hsla {
     }
 }
 
+/// The reader's message bubble: the same inspector glass as the transcript's
+/// cards, tinted from `surface_elevated` so a sent message still reads as the
+/// reader's own raised plane. On a full-window wallpaper the chat column is
+/// already glass, so it adds only the frost and a light lift
+/// ([`Theme::on_page_glass_fill`]); elsewhere it is [`Theme::inspector_fill`]
+/// — the contrast-floored tint wherever dark palettes frost the bare
+/// workbench, the wallpaper's card tint over a picture, and the opaque
+/// `surface_elevated` where nothing frosts (light palettes, Reduce
+/// Transparency, Increase Contrast, no backdrop pass).
+fn user_bubble_fill(theme: Theme) -> Hsla {
+    theme
+        .on_page_glass_fill(theme.surface_elevated)
+        .unwrap_or_else(|| theme.inspector_fill(theme.surface_elevated))
+}
+
 /// The code well inside a transcript card (a tool call's arguments and
 /// output): [`Theme::on_page_glass_well`] on a full-window wallpaper, so an
 /// open tool card is the same glass as every other card, and the
@@ -3330,11 +3345,11 @@ fn user_message_bubble(body: &str, theme: Theme, column_width: Option<Pixels>) -
             },
         )
         .max_w(px(USER_BUBBLE_MAX_WIDTH))
-        // Over wallpaper glass the reader's bubble is frosted like the cards
-        // beside it: the contrast-floored tint over a blurred backdrop, so the
-        // picture reads as a material and never as sharp detail under their
-        // text. Without glass it keeps the palette's opaque surface.
-        .edgeless_card(&theme, theme.surface_elevated)
+        // The reader's bubble is inspector glass, frosted exactly where the
+        // cards beside it frost (see `user_bubble_fill`), and like them it
+        // draws no outline: its transparent 1px border only carries the blur
+        // request and keeps a frosted and an opaque bubble the same size.
+        .inspector_card(&theme, user_bubble_fill(theme))
         .text_color(theme.text_primary)
         .px(DynamicSpacing::Base12.px(&theme))
         .py(DynamicSpacing::Base08.px(&theme))
@@ -12047,11 +12062,12 @@ mod tests {
         }
     }
 
-    /// The reader's bubble and the tool card's terminal plane are glass only
-    /// while wallpaper glass actually frosts behind them; every other case
-    /// keeps the opaque palette surface.
+    /// The reader's bubble is the same material as the cards around it: it
+    /// frosts wherever an inspector card frosts — dark palettes over the bare
+    /// workbench included, not only under wallpaper glass — draws no outline,
+    /// and falls back to the opaque `surface_elevated` everywhere else.
     #[test]
-    fn bubble_and_terminal_plane_go_glass_only_with_active_glass() {
+    fn user_bubble_frosts_wherever_the_cards_do() {
         for base in [Theme::dark(), Theme::light()] {
             for (active, glass) in [(false, false), (false, true), (true, false), (true, true)] {
                 let theme = base.with_wallpaper(theme::SurfaceTreatment {
@@ -12060,20 +12076,20 @@ mod tests {
                     card_alpha: 0.8,
                     ..theme::SurfaceTreatment::OPAQUE
                 });
-                let frosted = active && glass;
-                let (bubble, code) = if frosted {
-                    (
-                        theme.card_fill(theme.surface_elevated),
-                        theme.card_fill(theme.code_bg),
-                    )
-                } else {
-                    (theme.surface_elevated, theme.code_bg)
-                };
-                assert_eq!(theme.glass_fill(theme.code_bg), code);
+                let fill = user_bubble_fill(theme);
                 let mut row = user_message_bubble("hi", theme, None);
-                assert_eq!(row.style().background, Some(bubble.into()));
-                if frosted {
-                    assert!(bubble.a < 1.0, "the bubble lets the frost through");
+                let style = row.style();
+                assert_eq!(style.background, Some(fill.into()));
+                assert_ne!(style.border_color, Some(theme.hairline()), "no outline");
+                match theme.floating_glass_sigma() {
+                    Some(sigma) => {
+                        assert_eq!(style.border_color, Some(gpui::backdrop_blur_marker(sigma)));
+                        assert!(fill.a < 1.0, "the bubble lets the frost through");
+                    }
+                    None => {
+                        assert_eq!(style.border_color, Some(gpui::transparent_black()));
+                        assert_eq!(fill, theme.surface_elevated, "opaque where nothing frosts");
+                    }
                 }
             }
         }
