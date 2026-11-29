@@ -632,7 +632,12 @@ unsupported renderers keep an opaque board. The page beneath stays opaque
 without full-window glass.
 
 Queue, run-status, approval and inline-question cards above the composer use
-the shared floating-card treatment and keep their existing semantic edges.
+the shared floating-card treatment and keep their existing semantic edges, and so
+do extension widget cards above or below it. A card or chip inside the frosted composer
+(a quote card, an attachment chip) adds no blur of its own: its face is a wash from the composer's
+floating-scoped theme, so the composer's frost shows through it. The composer's
+toolbar controls take that theme too, so their hover and open washes are ink on the
+glass rather than opaque ramp steps.
 
 ## Components
 

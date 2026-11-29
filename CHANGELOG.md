@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Composer cards match the frosted glass.** Extension widget cards above
+  or below the composer now frost like the queue and approval cards beside
+  them, and quote cards and attachment chips inside the composer let its
+  frost show through instead of sitting on it as solid blocks. The
+  composer's toolbar chips (access, workflow, model, thinking) now hover
+  with a soft wash on the glass instead of a solid grey step.
+
 - **Your messages use the same frosted glass as the cards.** A sent message
   in the chat now frosts wherever the tool, summary and table cards do,
   including dark themes with no wallpaper, instead of staying a solid block

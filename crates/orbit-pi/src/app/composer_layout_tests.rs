@@ -212,7 +212,7 @@ struct ComposerRowProbe {
 impl Render for ComposerRowProbe {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.app.update(cx, |app, cx| {
-            div().w(px(900.)).child(app.composer_row(false, window, cx))
+            div().w(px(900.)).child(app.composer_row(*crate::theme::get(cx), false, window, cx))
         })
     }
 }

@@ -1610,10 +1610,11 @@ impl Render for OrbitApp {
                                                             MouseButton::Left,
                                                             cx.listener(Self::on_composer_click),
                                                         )
-                                                        .children(self.annotations_row(cx))
-                                                        .children(self.attachments_row(cx))
+                                                        .children(self.annotations_row(composer_theme.for_floating(), cx))
+                                                        .children(self.attachments_row(composer_theme.for_floating(), cx))
                                                         .child(self.input.clone())
                                                         .child(self.composer_row(
+                                                            composer_theme.for_floating(),
                                                             composer_compact,
                                                             window,
                                                             cx,
@@ -2078,6 +2079,15 @@ impl Render for OrbitApp {
     }
 }
 
+/// The card an extension `setWidget` block sits on. It floats in the stack
+/// beside the composer (above it with the queue and approval cards, or below
+/// it above the status bar), so it takes their floating glass: the code plane
+/// at its contrast floor over a blurred backdrop, with the hairline kept as
+/// its edge, and the opaque `code_bg` card wherever nothing frosts.
+fn extension_widget_surface(el: gpui::Div, theme: &Theme) -> gpui::Div {
+    el.floating_card_surface(theme, theme.hairline(), theme.code_bg)
+}
+
 impl OrbitApp {
     /// The extension widgets placed above the composer, if any.
     pub(super) fn extension_widgets_above(&self, cx: &Context<Self>) -> Option<AnyElement> {
@@ -2233,16 +2243,12 @@ impl OrbitApp {
                 continue;
             }
             let selector = format!("ext-widget-{}", widget.key);
-            let mut card = div()
+            let mut card = extension_widget_surface(div(), &theme)
                 .id(ElementId::Name(selector.clone().into()))
                 .debug_selector(move || selector.clone())
                 .w_full()
                 .px(DynamicSpacing::Base12.px(&theme))
                 .py(DynamicSpacing::Base08.px(&theme))
-                .rounded(panel::RADIUS.px(&theme))
-                .border_1()
-                .border_color(theme.hairline())
-                .bg(theme.code_bg)
                 .font_family(theme::code_font_family())
                 .text_size(theme.code_px(12.))
                 .line_height(theme.code_px(18.))
@@ -2295,13 +2301,19 @@ impl OrbitApp {
 
     /// Composer controls: access and workflow stay visible at every width.
     /// On a narrow column, they wrap above the model, thinking and send row.
+    ///
+    /// `theme` is the composer's own material scoped as a floating layer
+    /// (`for_composer(..).for_floating()`), handed to every control in the
+    /// row: they sit on the frosted composer, so their hover and pressed
+    /// washes resolve to ink on that glass instead of opaque ramp steps.
+    /// The pickers they open keep the app theme; they are their own layers.
     pub(super) fn composer_row(
         &self,
+        theme: Theme,
         compact: bool,
         window: &Window,
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
-        let theme = *theme::get(cx);
         // Wide: one unbroken line that never shrinks (#199). A wrapping,
         // shrinkable group could drop its last chip below the others when the
         // layout pass measured CJK labels a fraction wider than the sizing
@@ -2313,9 +2325,9 @@ impl OrbitApp {
             .when(!compact, |modes| modes.flex_none())
             .items_center()
             .gap_2()
-            .child(self.add_menu_button(cx))
-            .child(self.access_chip(cx))
-            .child(self.workflow_chip(cx));
+            .child(self.add_menu_button(theme, cx))
+            .child(self.access_chip(theme, cx))
+            .child(self.workflow_chip(theme, cx));
         let send = div()
             .min_w_0()
             .flex()
@@ -2334,10 +2346,10 @@ impl OrbitApp {
                     .flex()
                     .items_center()
                     .gap(DynamicSpacing::Base02.px(&theme))
-                    .child(self.model_chip(compact, cx))
-                    .children(self.thinking_chip(cx)),
+                    .child(self.model_chip(theme, compact, cx))
+                    .children(self.thinking_chip(theme, cx)),
             )
-            .child(self.send_controls(window, cx));
+            .child(self.send_controls(theme, window, cx));
         div()
             .id("composer-row")
             .min_w_0()
@@ -2352,8 +2364,7 @@ impl OrbitApp {
     /// The access-mode chip: a lock glyph, the active mode's label, and a
     /// caret that turns over when the picker opens. Ghost style until
     /// hovered/open, matching the model chip.
-    pub(super) fn access_chip(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let theme = *theme::get(cx);
+    pub(super) fn access_chip(&self, theme: Theme, cx: &Context<Self>) -> impl IntoElement + use<> {
         // Supervised is the default, so its name is not news: the chip keeps the
         // glyph alone and names the mode on hover instead. A widened mode
         // (Full access, Auto-accept edits) is a deliberate departure from the
@@ -2505,8 +2516,7 @@ impl OrbitApp {
     /// The workflow-mode chip: the active session's scope, opening the
     /// Plan / Build / Ask picker. Ghost style until hovered/open, matching the
     /// access and model chips.
-    pub(super) fn workflow_chip(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let theme = *theme::get(cx);
+    pub(super) fn workflow_chip(&self, theme: Theme, cx: &Context<Self>) -> impl IntoElement + use<> {
         div()
             .flex()
             .flex_col()
@@ -2647,8 +2657,7 @@ impl OrbitApp {
     /// The composer's "+" button and its add menu (anchored above the
     /// button, same deferred pattern as the chip pickers). The menu carries
     /// the `AddMenu` key context, so ↑/↓/Enter/Escape drive it while open.
-    pub(super) fn add_menu_button(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let theme = *theme::get(cx);
+    pub(super) fn add_menu_button(&self, theme: Theme, cx: &Context<Self>) -> impl IntoElement + use<> {
         div()
             .flex()
             .flex_col()
@@ -2774,8 +2783,12 @@ impl OrbitApp {
     /// thinking chip follows. Ghost style — configuration is secondary to the
     /// prompt, so chips carry no border or fill until hovered/open. `compact`
     /// clamps the label so narrow windows keep Send reachable.
-    pub(super) fn model_chip(&self, compact: bool, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let theme = *theme::get(cx);
+    pub(super) fn model_chip(
+        &self,
+        theme: Theme,
+        compact: bool,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
         // A run in flight dims the chip and swallows clicks until it settles.
         let disabled = self.is_running();
         let open = !disabled && self.picker_is_open(PickerKind::Model);
@@ -2811,7 +2824,7 @@ impl OrbitApp {
             .flex_col()
             .items_start()
             .relative()
-            .children(self.chip_popup(PickerKind::Model, &theme))
+            .children(self.chip_popup(PickerKind::Model, theme::get(cx)))
             .child(chip)
             // Record where the chip row starts, for the picker's height cap.
             // The thinking chip sits on the same row, so one edge serves both.
@@ -2828,11 +2841,10 @@ impl OrbitApp {
     /// arrived, so a chip there would advertise a setting that cannot move. It
     /// appears with the first real ladder, and ⌘T plus the palette's Choose
     /// Thinking Level keep the picker reachable whenever it has options.
-    pub(super) fn thinking_chip(&self, cx: &Context<Self>) -> Option<AnyElement> {
+    pub(super) fn thinking_chip(&self, theme: Theme, cx: &Context<Self>) -> Option<AnyElement> {
         if !self.can_choose_thinking() {
             return None;
         }
-        let theme = *theme::get(cx);
         // A run in flight dims the chip and swallows clicks until it settles.
         let disabled = self.is_running();
         let open = !disabled && self.picker_is_open(PickerKind::Thinking);
@@ -2850,7 +2862,7 @@ impl OrbitApp {
                 .flex()
                 .flex_col()
                 .items_start()
-                .children(self.chip_popup(PickerKind::Thinking, &theme))
+                .children(self.chip_popup(PickerKind::Thinking, theme::get(cx)))
                 .child(chip)
                 .into_any_element(),
         )
@@ -4791,8 +4803,7 @@ impl OrbitApp {
     /// primary slot wears that mode's glyph instead of always showing a paper
     /// plane. Stop is always the *secondary* slot: stopping is a normal action,
     /// not a warning, so it rests neutral and only turns red under the pointer.
-    pub(super) fn send_controls(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
-        let theme = *theme::get(cx);
+    pub(super) fn send_controls(&self, theme: Theme, window: &Window, cx: &Context<Self>) -> AnyElement {
         let running = self.is_running();
         // The same rule `submit_as` uses: text, images, or a collapsed paste
         // all make a sendable message.
@@ -6127,5 +6138,49 @@ impl OrbitApp {
             }),
         )
         .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod widget_material_tests {
+    use super::extension_widget_surface;
+    use crate::theme::{self, Theme};
+    use gpui::{div, Styled};
+
+    /// An extension widget card takes the same floating glass as the queue
+    /// and approval cards it is stacked with: the code plane tinted to its
+    /// contrast floor with the blur request in its border channel wherever
+    /// floating layers frost, and the opaque `code_bg` card with its hairline
+    /// everywhere else.
+    #[test]
+    fn extension_widget_cards_frost_like_their_neighbours() {
+        for base in [Theme::dark(), Theme::light()] {
+            for (active, glass) in [(false, false), (true, false), (true, true)] {
+                let theme = base.with_wallpaper(theme::SurfaceTreatment {
+                    active,
+                    glass,
+                    card_alpha: 0.8,
+                    ..theme::SurfaceTreatment::OPAQUE
+                });
+                let mut card = extension_widget_surface(div(), &theme);
+                let style = card.style();
+                assert_eq!(style.background, Some(theme.floating_fill(theme.code_bg).into()));
+                match theme.floating_glass_sigma() {
+                    Some(sigma) => {
+                        assert_eq!(style.border_color, Some(gpui::backdrop_blur_marker(sigma)));
+                        assert!(theme.floating_fill(theme.code_bg).a < 1.0);
+                    }
+                    None => {
+                        assert_eq!(style.border_color, Some(theme.hairline()));
+                        // Over a wallpaper with glass off the card keeps the
+                        // user's translucent card tint (no blur), like its
+                        // neighbours; with no wallpaper it is opaque.
+                        if !active {
+                            assert_eq!(theme.floating_fill(theme.code_bg), theme.code_bg);
+                        }
+                    }
+                }
+            }
+        }
     }
 }

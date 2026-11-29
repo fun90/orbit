@@ -306,7 +306,15 @@ wallpaper setting and accessibility fallbacks respected.
 The queue, run-status, approval and inline-question cards above the composer
 use `SurfaceExt::floating_card_surface`, including their existing semantic
 edges. They share the floating material and its opaque fallback; their layout,
-keyboard handling and state remain owned by each surface.
+keyboard handling and state remain owned by each surface. Extension `setWidget`
+cards, above or below the composer, take the same treatment on their code plane
+(`extension_widget_surface`). Cards and chips *inside* the frosted composer
+(the quote cards and the attachment tray's file chips) never add a blur of their own: they paint their face from the composer's
+floating-scoped theme (`for_composer(..).for_floating()`), so `control_face`
+resolves to an ink wash on the glass instead of an opaque slab. The toolbar
+row (`composer_row`: add, access, workflow, model, thinking and send controls)
+takes the same theme, so its hover and open washes are ink on the glass; the
+pickers those controls open keep the app theme, being layers of their own.
 
 **Inspector glass** (approved 2026-11-20) is the material of the surfaces a
 developer reads a run through: the transcript's cards (open or failed tool
