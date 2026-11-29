@@ -461,6 +461,44 @@ fn session_rename_generation_refreshes_only_the_unchanged_draft(cx: &mut gpui::T
     });
 }
 
+/// #199: the card hugs its content. A short name left a band of empty card
+/// below the footer, because the card grew past what it holds.
+#[gpui::test]
+fn project_rename_dialog_ends_at_its_footer(cx: &mut gpui::TestAppContext) {
+    for density in [100, 110] {
+        let (app, cx) = new_app(cx);
+        cx.update(|window, cx| {
+            let mut theme = *theme::get(cx);
+            theme.ui.spacing_density = density;
+            theme.ui.motion = theme::MotionPreference::Reduced;
+            cx.set_global(theme);
+            app.update(cx, |app, cx| {
+                app.workspace_menu = Some(WorkspaceMenu {
+                    cwd: PathBuf::from("/work/pi"),
+                    label: "pi".into(),
+                    at: None,
+                    picker: false,
+                    can_move_up: false,
+                    can_move_down: false,
+                    cursor: Default::default(),
+                });
+                app.on_workspace_rename(window, cx);
+            });
+        });
+        let _ = cx.draw(
+            gpui::point(px(0.), px(0.)),
+            gpui::size(px(916.), px(632.)),
+            |_, _| app.clone(),
+        );
+        let card = cx.debug_bounds("project-rename-card").unwrap();
+        let footer = cx.debug_bounds("project-rename-actions").unwrap();
+        assert!(
+            (card.bottom() - footer.bottom()).abs() <= px(2.),
+            "density {density}: footer {footer:?} ends short of card {card:?}"
+        );
+    }
+}
+
 #[gpui::test]
 fn project_rename_dialog_fits_a_long_folder_name_at_max_ui_size(cx: &mut gpui::TestAppContext) {
     let (app, cx) = new_app(cx);

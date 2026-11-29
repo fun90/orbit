@@ -521,7 +521,10 @@ impl ChipButton {
         el.children(check)
             .children(leading)
             .children(self.label.map(|label| {
-                let mut text = div().text_color(label_ink);
+                // A chip is one line. Without this a CJK label, which may
+                // break between any two characters, has a one-glyph
+                // min-content width and folds when its row is tight.
+                let mut text = div().whitespace_nowrap().text_color(label_ink);
                 if self.mono {
                     text = text
                         .font_family(crate::theme::code_font_family())
