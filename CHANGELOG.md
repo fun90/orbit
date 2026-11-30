@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.23] - 2026-12-01
+
 - **Model colors on Usage.** Each model now carries a consistent, vibrant
   color across breakdown bars, table swatches, spotlight bars and readouts,
   and its highlighted timeline and legend. Sorting, searching and changing
@@ -3428,7 +3430,7 @@ not asked on every turn.
 - In-transcript find (⌘F) and a full-window image lightbox.
 - Native macOS app bundle, Developer-ID signed and notarizable.
 
-[Unreleased]: https://github.com/imrj05/orbit/compare/v0.2.22...HEAD
+[Unreleased]: https://github.com/imrj05/orbit/compare/v0.2.23...HEAD
 [0.0.1]: https://github.com/imrj05/orbit/releases/tag/v0.0.1
 [0.0.2]: https://github.com/imrj05/orbit/releases/tag/v0.0.2
 [0.0.3]: https://github.com/imrj05/orbit/releases/tag/v0.0.3
@@ -3471,3 +3473,4 @@ not asked on every turn.
 [0.2.20]: https://github.com/imrj05/orbit/releases/tag/v0.2.20
 [0.2.21]: https://github.com/imrj05/orbit/releases/tag/v0.2.21
 [0.2.22]: https://github.com/imrj05/orbit/releases/tag/v0.2.22
+[0.2.23]: https://github.com/imrj05/orbit/releases/tag/v0.2.23
