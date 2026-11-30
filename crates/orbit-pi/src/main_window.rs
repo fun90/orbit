@@ -294,29 +294,43 @@ fn reveal(cx: &mut App) -> Option<gpui::AnyWindowHandle> {
 /// its stream, notify a finished run, and reap idle processes. `notify()`
 /// with no window open is a no-op, so the repaint half costs nothing.
 fn spawn_heartbeat(cx: &mut App, app: &Entity<OrbitApp>) {
-    // Idle at ~90 ms; while a run streams, poll at ~60 Hz so streamed tokens
-    // land smoothly instead of in visible 90 ms batches.
     let heartbeat = app.clone();
     cx.spawn(async move |cx: &mut AsyncApp| {
-        let mut delay = Duration::from_millis(90);
+        let mut delay = IDLE_BEAT;
         loop {
             Timer::after(delay).await;
             // The shell lives in a global until the app quits, so a failure
             // here means the app is going away and there is nothing to tick.
-            let Ok(active) = heartbeat.update(cx, |app: &mut OrbitApp, cx| app.tick(cx)) else {
+            let Ok((active, frontmost)) = heartbeat.update(cx, |app: &mut OrbitApp, cx| {
+                (app.tick(cx), app.window_frontmost())
+            }) else {
                 return;
             };
             // Outside the shell's update: showing a window may open one,
             // which renders (and so updates) the shell itself.
             cx.update(handle_tray_events).ok();
-            delay = if active {
-                Duration::from_millis(16)
-            } else {
-                Duration::from_millis(90)
-            };
+            delay = heartbeat_delay(active, frontmost);
         }
     })
     .detach();
+}
+
+/// The heartbeat's resting cadence: how often pi's stdout is drained.
+const IDLE_BEAT: Duration = Duration::from_millis(90);
+/// The streaming cadence (~60 Hz), so streamed tokens land smoothly instead
+/// of in visible 90 ms batches.
+const STREAMING_BEAT: Duration = Duration::from_millis(16);
+
+/// The next beat's delay. Only a run the user can watch in a frontmost window
+/// earns the streaming cadence; behind another app the stream still drains
+/// every [`IDLE_BEAT`] — nothing is lost, the channel is unbounded — but the
+/// window stops repainting at the display rate while someone works elsewhere.
+fn heartbeat_delay(run_live: bool, frontmost: bool) -> Duration {
+    if run_live && frontmost {
+        STREAMING_BEAT
+    } else {
+        IDLE_BEAT
+    }
 }
 
 /// The new-task dither field's own clock.
@@ -356,6 +370,14 @@ fn spawn_backdrop_clock(cx: &mut App, app: &Entity<OrbitApp>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_frontmost_live_run_gets_the_streaming_beat() {
+        assert_eq!(heartbeat_delay(true, true), STREAMING_BEAT);
+        assert_eq!(heartbeat_delay(true, false), IDLE_BEAT);
+        assert_eq!(heartbeat_delay(false, true), IDLE_BEAT);
+        assert_eq!(heartbeat_delay(false, false), IDLE_BEAT);
+    }
     use crate::theme::{Theme, ThemeId};
     use gpui::TestAppContext;
 

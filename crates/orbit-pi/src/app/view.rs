@@ -1174,7 +1174,7 @@ impl Render for OrbitApp {
                                                     .size(px(6.))
                                                     .rounded_full()
                                                     .bg(dot);
-                                                if retrying && !theme::reduce_motion(cx) {
+                                                if retrying && !theme::loops_paused(cx) {
                                                     dot.with_animation(
                                                         "sidebar-runtime-retrying",
                                                         Animation::new(looping::SPIN).repeat(),

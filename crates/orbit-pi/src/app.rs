@@ -779,6 +779,15 @@ pub struct OrbitApp {
     /// the transcript itself is the notification then. False when no window
     /// is open at all, so a run that settles then still notifies.
     window_active: bool,
+    /// Held while any session has a run in flight, so macOS does not nap the
+    /// app (and the pi processes it spawned) behind other windows.
+    run_activity: crate::run_activity::RunActivity,
+    /// A parked session had a run in flight on the last heartbeat.
+    background_busy: bool,
+    /// When a repaint that only advanced live clocks (the "Working for…"
+    /// timer, the sidebar's running rows) last went out. Behind another app
+    /// those repaints are held to [`events::LIVE_CLOCK_INTERVAL`].
+    live_clock_painted_at: Option<Instant>,
     /// Sessions whose last turn settled while the user was not reading them,
     /// and why. The sidebar marks each until the session is actually shown in
     /// a foreground window (issue #83). Memory-only on purpose: marking what
@@ -2717,6 +2726,9 @@ impl OrbitApp {
             notification_auth: notifications::DesktopAuth::Unknown,
             notification_auth_pending: false,
             window_active: true,
+            run_activity: Default::default(),
+            background_busy: false,
+            live_clock_painted_at: None,
             awaiting_review: HashMap::new(),
             activate_window_pending: false,
             _window_watchers: Vec::new(),
@@ -3206,8 +3218,12 @@ impl OrbitApp {
     /// registration, so the field starts truthful.
     pub(crate) fn watch_window_activation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.window_active = window.is_window_active();
+        theme::set_window_frontmost(self.window_active);
         let activation = cx.observe_window_activation(window, |app, window, cx| {
             app.window_active = window.is_window_active();
+            // Live-state loops hold still behind another app (and resume on
+            // the repaint below when the window comes back).
+            theme::set_window_frontmost(app.window_active);
             app.sidebar_shortcut_hints =
                 app.window_active && sidebar::show_session_shortcuts(window.modifiers());
             cx.notify();

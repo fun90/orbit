@@ -240,6 +240,7 @@ issue before starting.
 | Explorer gaps | Explorer | Quick-open, sticky scroll, and directory folding in the file tree. | Planned — expand/collapse, filter, hidden toggle, and git badges ship today | — |
 | Markdown export | Transcript | Save the visible transcript or an individual response as Markdown. | In progress — response footer and transcript palette actions are implemented; GUI verification remains | — |
 | Conversation fork/rewind | Sessions | Branch and rewind a conversation. | In progress — user-message rewind, response-footer fork picker, and a palette action create a new session and leave the old one in the sidebar. The response footer opens a chooser because pi forks before user messages; GUI verification remains | — |
+| Background runs at full speed | Performance | Keep a run going behind other apps from being slowed by macOS App Nap, and stop redrawing the window at the display rate while it is not in front. | Shipped — an App Nap activity is held only while a run is live; unfocused, the window repaints at most once a second for clocks and pauses its spinners | — |
 | Scroll-perf measurement | Performance | On-device measurement of transcript scroll performance. | Planned | — |
 | Design-system unification | Design | One token layer (colour, geometry, state, motion) across every surface, with the interaction-state and motion contracts enforced by scripts. | Done — see [DESIGN.md](DESIGN.md) and [docs/design-system-audit.md](docs/design-system-audit.md) | — |
 

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Runs in the background no longer slow down.** macOS used to put Orbit
+  to sleep (App Nap) while it sat behind other apps, so a running agent
+  answered late and its tools ran slower. Orbit now stays awake while any
+  session is working and naps again once they all finish. While you work in
+  another app, Orbit also stops redrawing its window many times a second:
+  text keeps arriving, the timer updates once a second, and spinners hold
+  still until you come back.
+
 - **Composer cards match the frosted glass.** Extension widget cards above
   or below the composer now frost like the queue and approval cards beside
   them, and quote cards and attachment chips inside the composer let its

@@ -67,7 +67,7 @@ fn spinning_icon(
         .flex_none()
         .size(size.into())
         .text_color(color);
-    if theme.reduce_motion() {
+    if theme.loops_paused() {
         return svg.into_any_element();
     }
     svg.with_animation(id, Animation::new(looping::SPIN).repeat(), |svg, delta| {
@@ -102,7 +102,7 @@ pub(crate) fn refresh_glyph(
         .flex_none()
         .size(size)
         .text_color(theme.accent_text);
-    if theme.reduce_motion() {
+    if theme.loops_paused() {
         return svg.into_any_element();
     }
     svg.with_animation(

@@ -611,6 +611,18 @@ legacy app today:
 
 ### Implementation status (living)
 
+- **Background runs keep their pace.** While any session (on screen or
+  parked) has a run in flight, `run_activity.rs` holds one `NSProcessInfo`
+  user-initiated activity (idle system sleep still allowed), so macOS does not
+  App Nap Orbit — and the pi processes it spawned — behind other windows; the
+  last run settling ends it. Behind another app the heartbeat drains at its
+  90 ms rest instead of the 16 ms streaming beat (`main_window::heartbeat_delay`),
+  clock-only repaints (the "Working for…" timer, parked rows) go out once a
+  second (`events::LIVE_CLOCK_INTERVAL`), and live-state loops hold their
+  static indicator (`theme::loops_paused`: Reduce Motion or a window that is
+  not frontmost), so a visible-but-unfocused window stops redrawing at the
+  display rate. No event is dropped: the RPC channel is unbounded.
+
 - **Local file actions in the transcript (#199).** Right-click a path in a
   local session's main transcript for **Open**, **Reveal in File Manager**,
   **Copy Path**, and **Save a Copy As…**, before the normal text actions.

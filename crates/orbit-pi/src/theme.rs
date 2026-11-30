@@ -2078,6 +2078,11 @@ impl Theme {
             .suppresses_motion(OS_REDUCE_MOTION.load(std::sync::atomic::Ordering::Relaxed))
     }
 
+    /// See [`loops_paused`]: Reduce Motion, or a window that is not frontmost.
+    pub fn loops_paused(self) -> bool {
+        self.reduce_motion() || !WINDOW_FRONTMOST.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     pub fn ui_px(&self, value: f32) -> Pixels {
         px(value * (self.ui.ui_font_size / DEFAULT_UI_FONT_SIZE))
     }
@@ -2362,6 +2367,26 @@ pub fn refresh_os_display_prefs() {
 
 pub fn os_reduce_transparency() -> bool {
     OS_REDUCE_TRANSPARENCY.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Whether the main window is frontmost. A looping affordance repaints the
+/// whole window every display frame for as long as it is on screen, so a
+/// visible-but-unfocused Orbit with a run going would redraw at the display
+/// rate behind the app the user is working in. Set from the window's
+/// activation observer; true until that observer first runs.
+static WINDOW_FRONTMOST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Record whether the main window is frontmost (see [`WINDOW_FRONTMOST`]).
+pub fn set_window_frontmost(frontmost: bool) {
+    WINDOW_FRONTMOST.store(frontmost, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether live-state loops (spinner, shimmer, pulse, indeterminate progress)
+/// hold still: under Reduce Motion, and while the window is not frontmost.
+/// Either way the static indicator stays — the state still reads, only the
+/// perpetual motion (and its per-frame redraw) drops.
+pub fn loops_paused(cx: &App) -> bool {
+    get(cx).loops_paused()
 }
 
 /// Set the cached OS preference directly. Tests only: the real value comes

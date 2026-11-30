@@ -4194,7 +4194,7 @@ fn render_thinking_body(
         },
         &theme,
     );
-    let thought_icon: AnyElement = if live && !theme.reduce_motion() {
+    let thought_icon: AnyElement = if live && !theme.loops_paused() {
         div()
             .flex_none()
             .child(badge)
@@ -8395,7 +8395,7 @@ fn render_working_indicator(
     // The live label carries the sidebar's running-session shimmer — the same
     // accent band sweeping across the ink. Reduce-motion keeps the accent
     // signal without the perpetual sweep.
-    let label_el: AnyElement = if theme.reduce_motion() {
+    let label_el: AnyElement = if theme.loops_paused() {
         div()
             .min_w_0()
             .truncate()
