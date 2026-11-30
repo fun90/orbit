@@ -1752,3 +1752,144 @@ fn legend_tracks_fill_against_the_leader() {
     assert_eq!(legend_fill(0, 600), 0.0);
     assert_eq!(legend_fill(0, 0), 0.0);
 }
+
+#[test]
+fn the_spotlight_reads_the_top_model_on_the_snapshot_buckets() {
+    use super::aggregate::model_spotlight;
+
+    let now = anchor();
+    let day = 86_400_000;
+    let mut fixture = Fixture::default();
+    let first = fixture.session("/tmp/orbit", "first", now - 20 * day, vec![]);
+    let second = fixture.session("/tmp/orbit", "second", now - 4 * day, vec![]);
+    // Claude's first request is outside the range: "first used" still finds it.
+    fixture.request(first, ("anthropic", "claude"), now - 20 * day, 5, 5, 0, 0);
+    fixture.request(first, ("anthropic", "claude"), now - 3 * day, 100, 20, 0, 0);
+    fixture.request(second, ("anthropic", "claude"), now - day, 300, 40, 0, 0);
+    fixture.request(second, ("openai", "gpt"), now - day, 40, 10, 0, 0);
+    let index = fixture.build();
+    let snapshot = scope(&index, DateRange::for_preset(RangePreset::Last7, now));
+
+    let spot = model_spotlight(&index, &snapshot.filter, &snapshot, None).expect("a model");
+    assert!(spot.label.contains("claude"), "the top model leads");
+    assert_eq!(spot.sessions, 2, "distinct sessions in range");
+    assert_eq!(spot.first_used_ms, Some(now - 20 * day));
+    assert_eq!(spot.tokens.len(), snapshot.series.points.len());
+    assert_eq!(spot.tokens.iter().sum::<u64>(), 120 + 340);
+    assert_eq!(spot.totals.tokens.total, 120 + 340);
+    let peak = spot.peak.expect("a peak");
+    assert_eq!(spot.tokens[peak], 340);
+}
+
+#[test]
+fn the_spotlight_follows_a_picked_model_and_falls_back_when_it_is_gone() {
+    use super::aggregate::model_spotlight;
+
+    let now = anchor();
+    let day = 86_400_000;
+    let mut fixture = Fixture::default();
+    let session = fixture.session("/tmp/orbit", "pick", now - 5 * day, vec![]);
+    fixture.request(session, ("anthropic", "claude"), now - 2 * day, 500, 50, 0, 0);
+    fixture.request(session, ("openai", "gpt"), now - day, 40, 10, 0, 0);
+    let index = fixture.build();
+    let snapshot = scope(&index, DateRange::for_preset(RangePreset::Last7, now));
+    let gpt = snapshot
+        .models
+        .rows
+        .iter()
+        .find(|row| row.label.contains("gpt"))
+        .expect("gpt row")
+        .id;
+
+    let picked = model_spotlight(&index, &snapshot.filter, &snapshot, Some(gpt)).expect("gpt");
+    assert_eq!(picked.model, gpt);
+    assert_eq!(picked.tokens.iter().sum::<u64>(), 50);
+
+    // An id with no row in the range reads the top model instead.
+    let stale = model_spotlight(&index, &snapshot.filter, &snapshot, Some(u16::MAX)).expect("top");
+    assert!(stale.label.contains("claude"));
+}
+
+#[test]
+fn a_range_with_no_model_has_no_spotlight() {
+    use super::aggregate::model_spotlight;
+
+    let now = anchor();
+    let day = 86_400_000;
+    let mut fixture = Fixture::default();
+    let session = fixture.session("/tmp/orbit", "old", now - 90 * day, vec![]);
+    fixture.request(session, ("anthropic", "claude"), now - 90 * day, 10, 1, 0, 0);
+    let index = fixture.build();
+    let snapshot = scope(&index, DateRange::for_preset(RangePreset::Last7, now));
+    assert!(model_spotlight(&index, &snapshot.filter, &snapshot, None).is_none());
+}
+
+#[test]
+fn the_peak_is_the_first_largest_bucket_and_an_empty_series_has_none() {
+    use super::aggregate::peak_bucket;
+
+    assert_eq!(peak_bucket(&[]), None);
+    assert_eq!(peak_bucket(&[0, 0, 0]), None);
+    assert_eq!(peak_bucket(&[3, 9, 9, 1]), Some(1));
+    assert_eq!(peak_bucket(&[0, 0, 4]), Some(2));
+}
+
+#[test]
+fn chart_styles_round_trip_through_their_stored_names() {
+    use super::aggregate::ChartStyle;
+
+    for style in ChartStyle::ALL {
+        assert_eq!(ChartStyle::parse(style.as_str()), Some(style));
+    }
+    assert_eq!(ChartStyle::parse(" bars "), Some(ChartStyle::Bars));
+    assert_eq!(ChartStyle::parse("pie"), None);
+}
+
+#[test]
+fn a_ranked_row_says_how_it_moved_or_that_it_is_new() {
+    use super::aggregate::{row_change, RowChange};
+
+    assert_eq!(row_change(0, 50), None, "nothing in range, nothing to say");
+    assert_eq!(row_change(10, 0), Some(RowChange::New));
+    assert_eq!(row_change(150, 100), Some(RowChange::Pct(50.0)));
+    assert_eq!(row_change(50, 100), Some(RowChange::Pct(-50.0)));
+}
+
+#[test]
+fn previous_shares_count_the_window_before_under_the_same_filter() {
+    use super::aggregate::previous_shares;
+
+    let now = anchor();
+    let day = 86_400_000;
+    let mut fixture = Fixture::default();
+    let session = fixture.session("/tmp/orbit", "prev", now - 12 * day, vec![]);
+    // Ten days ago sits in the 7-day window before "Last 7 days".
+    fixture.request(session, ("anthropic", "claude"), now - 10 * day, 80, 20, 0, 0);
+    fixture.request(session, ("anthropic", "claude"), now - day, 300, 0, 0, 0);
+    fixture.request(session, ("openai", "gpt"), now - day, 40, 0, 0, 0);
+    let index = fixture.build();
+    let snapshot = scope(&index, DateRange::for_preset(RangePreset::Last7, now));
+    let claude = snapshot
+        .models
+        .rows
+        .iter()
+        .find(|row| row.label.contains("claude"))
+        .expect("claude")
+        .id;
+    let gpt = snapshot
+        .models
+        .rows
+        .iter()
+        .find(|row| row.label.contains("gpt"))
+        .expect("gpt")
+        .id;
+
+    let shares = previous_shares(&index, &snapshot.filter).expect("a window before");
+    assert_eq!(shares.models.get(&claude), Some(&100));
+    assert_eq!(shares.models.get(&gpt), None, "gpt is new in this range");
+    assert_eq!(shares.workspaces.values().sum::<u64>(), 100);
+
+    // "All time" has no window before.
+    let all = scope(&index, DateRange::for_preset(RangePreset::All, now));
+    assert!(previous_shares(&index, &all.filter).is_none());
+}

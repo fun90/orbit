@@ -245,8 +245,6 @@ pub(crate) enum ProgressSize {
     Small,
     /// 5px — a meter in a popover row.
     Medium,
-    /// 6px — a meter that is the row's subject (Usage).
-    Large,
 }
 
 impl ProgressSize {
@@ -254,7 +252,6 @@ impl ProgressSize {
         match self {
             Self::Small => px(4.),
             Self::Medium => px(5.),
-            Self::Large => px(6.),
         }
     }
 }

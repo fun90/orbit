@@ -206,14 +206,27 @@ gpui spacing utility left; only bespoke geometry remains (avatar / dot / toggle 
 panel and modal widths). The Usage page and its `chart` / `heatmap` / `table` / `filters` /
 `tooltip` / `sparkline` modules are likewise on the token scales for spacing, type, and radius;
 only their chart / table geometry is bespoke. The page itself is one continuous read — Daily
-activity (the trailing-year calendar), Summary, Usage over time, Breakdown, Records — with each
+activity (the trailing-year calendar), Summary, Usage over time, Model spotlight, Breakdown, Records — with each
 section's selector inside its card rather than a page-level Simple | Details switch. The
 Summary board is a row of KPI cards with a 40px line each (the bklit KPI-sparkline recipe):
 the four figures read the range at rest, and pointing at any line points the whole row at that
 bucket — figure, date, change, and secondary line — with the line drawn in on first paint,
-morphed when the range changes, and highlighted (no hover animation) where the pointer reads. The Breakdown section's four tabs share one legend row (the bklit
-legend with progress bars): a brand tile from the picker's own marks, the name and scope, the
-figure and share, and a share track; the table under it leads each name with the same mark. Every single-line input box in the app routes through
+morphed when the range changes, and highlighted (no hover animation) where the pointer reads. Usage over time draws **Bars** (the
+default) or **Area** (`ChartStyle`, persisted as `chart_style` in `~/.orbit-pi/usage.json`): bars
+take the accent at rest and full strength under the pointer, a highlighted slice is drawn from
+the same baseline inside the total's quiet-ink bars, and the previous window stays a dashed line.
+The **Model spotlight** card (`aggregate::model_spotlight`, one pass over the requests) reads the
+range's top model — or one picked from its "Also used" links, kept for the session only — as a
+large token figure with sessions and cost (requests when the model has no price table), the
+provider and the first-ever request date, and a bar strip of its tokens per bucket: faint
+tracks, quiet-ink bars, one lit bar (the hovered bucket, else the peak) with its figure, and only
+the first and last dates on the axis. The Breakdown section's four tabs share one ranked tile
+grid (`rank_tile` / `rank_grid`, four columns on a wide page, two on a narrow one, cut by the
+board's hairlines): rank, a brand tile from the picker's own marks, the name, the figure large
+with its unit and share, the scope line, a thin share track, and — for models, providers and
+workspaces when the range has a window before — the change against it
+(`aggregate::previous_shares` + `row_change`), or a quiet **New** tag when the row had no usage
+then; the table under it leads each name with the same mark. Every single-line input box in the app routes through
 `input_field_frame` (or the `input::*` metrics directly, in the extension dialog) — the main
 composer, the file editor, and the inline tree rename are the deliberate exceptions, and each is
 its own component rather than an `InputField`. Every search box in the app shares one look — the
@@ -597,7 +610,7 @@ legacy app today:
 3. Model catalog from pi's own list; thinking levels per model
 4. Tool activity (bash, edit, todo, plan, search, mcp, thinking, question) + approval dialogs
 5. Git diff panel + file-change blocks
-6. Workbench pages — usage (activity calendar + KPI board + trend chart + breakdowns +
+6. Workbench pages — usage (activity calendar + KPI board + bar/area trend chart + model spotlight + ranked breakdowns +
    record tables), skills, plugins, models, providers
    (CRUD + OAuth/quota), settings; Explorer + Files editor, integrated terminal, Git/GitHub,
    and the in-app signed updater (offer → download with progress → restart) with

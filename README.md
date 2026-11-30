@@ -17,7 +17,9 @@ A live session — streaming transcript, tool rows, and the composer:
 ![A completed Orbit session: the agent's summary of the open-in options change and a Changed 3 files card with per-file line counts, above the composer.](marketing/public/screens/session.png)
 
 Usage — requests, tokens, cost, and cache, read from your own sessions; point at any
-summary sparkline to read that day across the whole row:
+summary sparkline to read that day across the whole row. Usage over time draws bars (or an
+area), a **Model spotlight** card reads your top model on its own, and Breakdown ranks models,
+workspaces, providers and tools as tiles with their change against the previous period:
 
 ![Orbit's Usage page with request, token, cost, and cache metrics above a tokens-over-time chart.](marketing/public/screens/usage.png)
 
