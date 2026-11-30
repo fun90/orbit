@@ -621,7 +621,21 @@ legacy app today:
   second (`events::LIVE_CLOCK_INTERVAL`), and live-state loops hold their
   static indicator (`theme::loops_paused`: Reduce Motion or a window that is
   not frontmost), so a visible-but-unfocused window stops redrawing at the
-  display rate. No event is dropped: the RPC channel is unbounded.
+  display rate. No event is dropped: the RPC channel is unbounded. With no run
+  anywhere and the window in the background the beat rests at 250 ms
+  (`BACKGROUND_IDLE_BEAT`) instead of waking 11 times a second.
+
+- **Streaming and launch stay off the slow paths.** A live prose block parses
+  through its own per-position slot (`transcript_view::parse_blocks_live`)
+  instead of the content-keyed block cache, which a streaming reply used to
+  fill and empty about once a second, evicting every settled message's parse.
+  A heartbeat's drain keeps only the newest `tool_execution_update` per tool
+  call (`transcript::coalesce_tool_updates`): the transcript replaces a tool's
+  output on each update and nothing paints mid-drain, so the dropped ones were
+  never visible. The local branch picker reads its branches off the UI thread
+  (the chip shows its pending state), and launch only locates pi, Node.js and
+  git (`onboarding::locate_dependencies`); their `--version` probes, `pi`'s a
+  Node boot, fill in off-thread (`load_dependency_versions`).
 
 - **Local file actions in the transcript (#199).** Right-click a path in a
   local session's main transcript for **Open**, **Reveal in File Manager**,

@@ -216,7 +216,7 @@ impl OrbitApp {
             let Some(client) = self.client.as_ref() else {
                 return self.is_active();
             };
-            client.drain_events()
+            transcript::coalesce_tool_updates(client.drain_events())
         };
         // The bridge writes snapshots into the session file, not the event
         // stream; poll for new entries on a slow clock independent of events.
@@ -762,6 +762,12 @@ impl OrbitApp {
         self.window_active
     }
 
+    /// Whether a parked session had a run in flight on the last heartbeat
+    /// (the heartbeat's cadence input, beside the on-screen run).
+    pub(crate) fn background_run_live(&self) -> bool {
+        self.background_busy
+    }
+
     /// Drain one parked session's buffered events into its transcript and
     /// report what changed. `path` is `None` for a pending park: such a
     /// session also answers the boot handshake, because only the active view
@@ -776,7 +782,7 @@ impl OrbitApp {
     ) -> ParkedDrain {
         let mut changed = false;
         let mut rekey = None;
-        for event in parked.client.drain_events() {
+        for event in transcript::coalesce_tool_updates(parked.client.drain_events()) {
             let own_prompt = matches!(&event, Event::Response { id, command, .. }
                 if command == "prompt" && parked.execution.prompt_id.as_deref() == Some(id));
             parked.execution.apply_event(&event);

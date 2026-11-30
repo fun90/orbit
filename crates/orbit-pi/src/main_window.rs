@@ -301,15 +301,20 @@ fn spawn_heartbeat(cx: &mut App, app: &Entity<OrbitApp>) {
             Timer::after(delay).await;
             // The shell lives in a global until the app quits, so a failure
             // here means the app is going away and there is nothing to tick.
-            let Ok((active, frontmost)) = heartbeat.update(cx, |app: &mut OrbitApp, cx| {
-                (app.tick(cx), app.window_frontmost())
+            let Ok(beat) = heartbeat.update(cx, |app: &mut OrbitApp, cx| {
+                let on_screen = app.tick(cx);
+                Beat {
+                    on_screen,
+                    any: on_screen || app.background_run_live(),
+                    frontmost: app.window_frontmost(),
+                }
             }) else {
                 return;
             };
             // Outside the shell's update: showing a window may open one,
             // which renders (and so updates) the shell itself.
             cx.update(handle_tray_events).ok();
-            delay = heartbeat_delay(active, frontmost);
+            delay = heartbeat_delay(beat);
         }
     })
     .detach();
@@ -320,16 +325,37 @@ const IDLE_BEAT: Duration = Duration::from_millis(90);
 /// The streaming cadence (~60 Hz), so streamed tokens land smoothly instead
 /// of in visible 90 ms batches.
 const STREAMING_BEAT: Duration = Duration::from_millis(16);
+/// Nothing running and the window behind another app: nobody is waiting on
+/// a stream, so the beat only has to notice the rare idle event (a toast
+/// lapsing, an extension notice). Waking 11 times a second for that was most
+/// of an idle Orbit's energy use.
+const BACKGROUND_IDLE_BEAT: Duration = Duration::from_millis(250);
+
+/// What one heartbeat saw, for choosing the next beat's delay.
+#[derive(Clone, Copy)]
+struct Beat {
+    /// The session on screen has a run in flight.
+    on_screen: bool,
+    /// Any session — on screen or parked — has a run in flight.
+    any: bool,
+    /// The main window is frontmost.
+    frontmost: bool,
+}
 
 /// The next beat's delay. Only a run the user can watch in a frontmost window
 /// earns the streaming cadence; behind another app the stream still drains
 /// every [`IDLE_BEAT`] — nothing is lost, the channel is unbounded — but the
 /// window stops repainting at the display rate while someone works elsewhere.
-fn heartbeat_delay(run_live: bool, frontmost: bool) -> Duration {
-    if run_live && frontmost {
+/// With no run anywhere and the window in the background the beat rests at
+/// [`BACKGROUND_IDLE_BEAT`]; a run, or the window coming forward, restores
+/// the faster beat on the next wake.
+fn heartbeat_delay(beat: Beat) -> Duration {
+    if beat.on_screen && beat.frontmost {
         STREAMING_BEAT
-    } else {
+    } else if beat.any || beat.frontmost {
         IDLE_BEAT
+    } else {
+        BACKGROUND_IDLE_BEAT
     }
 }
 
@@ -373,10 +399,22 @@ mod tests {
 
     #[test]
     fn only_a_frontmost_live_run_gets_the_streaming_beat() {
-        assert_eq!(heartbeat_delay(true, true), STREAMING_BEAT);
-        assert_eq!(heartbeat_delay(true, false), IDLE_BEAT);
-        assert_eq!(heartbeat_delay(false, true), IDLE_BEAT);
-        assert_eq!(heartbeat_delay(false, false), IDLE_BEAT);
+        let beat = |on_screen, any, frontmost| {
+            heartbeat_delay(Beat {
+                on_screen,
+                any,
+                frontmost,
+            })
+        };
+        assert_eq!(beat(true, true, true), STREAMING_BEAT);
+        // Behind another app a live run still drains at the resting beat.
+        assert_eq!(beat(true, true, false), IDLE_BEAT);
+        // A parked run keeps the resting beat, so its settle notifies promptly.
+        assert_eq!(beat(false, true, false), IDLE_BEAT);
+        assert_eq!(beat(false, true, true), IDLE_BEAT);
+        assert_eq!(beat(false, false, true), IDLE_BEAT);
+        // Idle and in the background: the slow beat.
+        assert_eq!(beat(false, false, false), BACKGROUND_IDLE_BEAT);
     }
     use crate::theme::{Theme, ThemeId};
     use gpui::TestAppContext;

@@ -817,6 +817,57 @@ pub(crate) fn tool_result_output(value: &Value) -> Option<Value> {
 
 /// Attach a tool result to the newest tool call carrying `id` (snapshot
 /// path — the live path routes through `attach_tool_result` positions).
+/// Drop tool-output updates a later update in the same drain replaces.
+///
+/// pi sends `tool_execution_update` as a running tool produces output, and a
+/// bash run reports its whole output so far each time; a busy command can put
+/// dozens of them between two heartbeats. The transcript applies an update by
+/// *replacing* the tool's output (`on_tool_execution_update`), and nothing is
+/// painted between events of one drain, so only the newest update per tool
+/// call can ever reach the screen. The rest were normalized and copied for
+/// nothing. A start or end for the same call is a boundary: an update before
+/// it is kept, so the lifecycle order is untouched. Every other event passes
+/// through in order.
+pub(crate) fn coalesce_tool_updates(events: Vec<Event>) -> Vec<Event> {
+    fn call_id(value: &Value) -> Option<&str> {
+        value.get("toolCallId").and_then(Value::as_str)
+    }
+    // Cheap exit for the common batch: at most one update in it.
+    let updates = events
+        .iter()
+        .filter(|event| matches!(event, Event::ToolExecutionUpdate { .. }))
+        .count();
+    if updates < 2 {
+        return events;
+    }
+    // Walk newest-first: an update is superseded when a newer update for the
+    // same call follows it with no start/end for that call in between.
+    let mut superseded: HashSet<String> = HashSet::new();
+    let mut keep = vec![true; events.len()];
+    for (ix, event) in events.iter().enumerate().rev() {
+        match event {
+            Event::ToolExecutionUpdate { value } => {
+                if let Some(id) = call_id(value) {
+                    if !superseded.insert(id.to_owned()) {
+                        keep[ix] = false;
+                    }
+                }
+            }
+            Event::ToolExecutionStart { value } | Event::ToolExecutionEnd { value } => {
+                if let Some(id) = call_id(value) {
+                    superseded.remove(id);
+                }
+            }
+            _ => {}
+        }
+    }
+    events
+        .into_iter()
+        .zip(keep)
+        .filter_map(|(event, keep)| keep.then_some(event))
+        .collect()
+}
+
 fn attach_tool_output(
     messages: &mut [ChatMessage],
     id: &str,
@@ -3535,6 +3586,92 @@ mod tests {
     }
 
     use super::*;
+
+    fn tool_event(kind: &str, id: &str, text: &str) -> Event {
+        let value = serde_json::json!({
+            "toolCallId": id,
+            "partialResult": { "content": [{ "type": "text", "text": text }] },
+        });
+        match kind {
+            "start" => Event::ToolExecutionStart { value },
+            "end" => Event::ToolExecutionEnd { value },
+            _ => Event::ToolExecutionUpdate { value },
+        }
+    }
+
+    fn update_texts(events: &[Event]) -> Vec<String> {
+        events
+            .iter()
+            .filter_map(|event| match event {
+                Event::ToolExecutionUpdate { value } => Some(format!(
+                    "{}:{}",
+                    value["toolCallId"].as_str().unwrap_or_default(),
+                    value["partialResult"]["content"][0]["text"]
+                        .as_str()
+                        .unwrap_or_default()
+                )),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Only the newest update per call survives a drain; interleaved calls
+    /// keep their own newest, and a start/end for a call is a boundary.
+    #[test]
+    fn a_drain_keeps_only_each_tools_newest_update() {
+        let events = vec![
+            tool_event("start", "a", ""),
+            tool_event("update", "a", "1"),
+            tool_event("update", "b", "1"),
+            tool_event("update", "a", "12"),
+            Event::AgentStart,
+            tool_event("update", "a", "123"),
+            tool_event("update", "b", "12"),
+            tool_event("end", "b", "12"),
+            tool_event("update", "b", "late"),
+        ];
+        let coalesced = coalesce_tool_updates(events);
+        assert_eq!(update_texts(&coalesced), ["a:123", "b:12", "b:late"]);
+        // Non-update events keep their order.
+        assert!(matches!(coalesced[0], Event::ToolExecutionStart { .. }));
+        assert!(matches!(coalesced[1], Event::AgentStart));
+        assert_eq!(coalesced.len(), 6);
+    }
+
+    /// Coalescing never changes what the transcript ends up showing.
+    #[test]
+    fn coalesced_updates_leave_the_same_tool_output() {
+        let start = |transcript: &mut Transcript| {
+            transcript.apply_event(&Event::MessageStart {
+                value: json!({"role": "assistant", "content": ""}),
+            });
+            transcript.apply_event(&Event::ToolExecutionStart {
+                value: json!({"toolCallId": "call", "toolName": "bash", "args": {}}),
+            });
+        };
+        let output = |transcript: &Transcript| {
+            let messages = transcript.messages.borrow();
+            let tool = messages[0].tools().next().expect("the bash call");
+            tool.output.clone()
+        };
+        let mut every = Transcript::new();
+        let mut coalesced = Transcript::new();
+        start(&mut every);
+        start(&mut coalesced);
+        let batch: Vec<Event> = (1..=20)
+            .map(|n| tool_event("update", "call", &"x".repeat(n)))
+            .collect();
+        for event in &batch {
+            every.apply_event(event);
+        }
+        let batch = coalesce_tool_updates(batch);
+        assert_eq!(batch.len(), 1);
+        for event in &batch {
+            coalesced.apply_event(event);
+        }
+        assert!(output(&every).is_some());
+        assert_eq!(output(&every), output(&coalesced));
+    }
     use serde_json::json;
 
     /// Opening a session paints pi's on-disk preview, then `get_messages`

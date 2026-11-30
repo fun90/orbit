@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   text keeps arriving, the timer updates once a second, and spinners hold
   still until you come back.
 
+- **Smoother long replies and a quicker launch.** A long answer no longer
+  makes Orbit re-read every message on screen about once a second while it
+  streams, and a noisy command's output is handled once per refresh instead
+  of once per line. Opening the branch picker no longer freezes the window in
+  a large repository, Orbit opens without waiting for pi, Node.js and git to
+  report their versions, and an idle Orbit in the background wakes up far
+  less often.
+
 - **Composer cards match the frosted glass.** Extension widget cards above
   or below the composer now frost like the queue and approval cards beside
   them, and quote cards and attachment chips inside the composer let its

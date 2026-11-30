@@ -10048,15 +10048,57 @@ thread_local! {
         RefCell::new(HashMap::new());
 }
 
+/// The parse caches' key: the text's full 64-bit hash.
+fn text_key(text: &str) -> u64 {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    std::hash::Hash::hash(text, &mut hasher);
+    std::hash::Hasher::finish(&hasher)
+}
+
+thread_local! {
+    /// The newest parse of each live (still streaming) prose block, one slot
+    /// per position in the transcript. A streaming reply has new text on
+    /// nearly every frame; keyed by content in [`BLOCK_PARSE_CACHE`], each of
+    /// those versions took an entry and the full cache was emptied every 64 of
+    /// them — about once a second — evicting every settled message on screen
+    /// with it. A slot replaces itself instead, so settled parses stay cached
+    /// and a live block reparses only on a frame whose text actually moved.
+    static LIVE_PARSE_SLOTS: RefCell<LiveParseSlots> = RefCell::new(HashMap::new());
+}
+
+/// One live slot per `(row, block namespace)`: the text's key and its parse.
+type LiveParseSlots = HashMap<(usize, u64), (u64, Rc<Vec<Block>>)>;
+
+/// Live slots kept at most. A run has a handful of live blocks; the cap only
+/// bounds slots left behind by rows that settled or were rebuilt.
+const LIVE_PARSE_SLOT_CAP: usize = 32;
+
+/// Parse a live prose block through its position's slot (see
+/// [`LIVE_PARSE_SLOTS`]).
+fn parse_blocks_live(slot: (usize, u64), text: &str) -> Rc<Vec<Block>> {
+    let key = text_key(text);
+    LIVE_PARSE_SLOTS.with(|slots| {
+        if let Some((slot_key, blocks)) = slots.borrow().get(&slot) {
+            if *slot_key == key {
+                return blocks.clone();
+            }
+        }
+        let blocks = Rc::new(parse_blocks(text));
+        let mut slots = slots.borrow_mut();
+        if slots.len() >= LIVE_PARSE_SLOT_CAP && !slots.contains_key(&slot) {
+            slots.clear();
+        }
+        slots.insert(slot, (key, blocks.clone()));
+        blocks
+    })
+}
+
 /// Parse markdown into blocks, memoized by content. The cache is small and
 /// cleared when full — a stale-entry miss costs one reparse, never a wrong
-/// render (keyed by the text's full 64-bit hash).
+/// render (keyed by the text's full 64-bit hash). Text that is still
+/// streaming goes through [`parse_blocks_live`] instead.
 fn parse_blocks_cached(text: &str) -> Rc<Vec<Block>> {
-    let key = {
-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        std::hash::Hash::hash(text, &mut hasher);
-        std::hash::Hasher::finish(&hasher)
-    };
+    let key = text_key(text);
     BLOCK_PARSE_CACHE.with(|cache| {
         if let Some(hit) = cache.borrow().get(&key) {
             return hit.clone();
@@ -10102,7 +10144,11 @@ fn render_prose(
     scroller: MessageScrollerState,
     table_breakout: Option<TableBreakout>,
 ) -> impl IntoElement + use<> {
-    let blocks = parse_blocks_cached(text);
+    let blocks = if settled {
+        parse_blocks_cached(text)
+    } else {
+        parse_blocks_live((ix, id_namespace), text)
+    };
     let gaps: Vec<f32> = blocks
         .iter()
         .enumerate()
@@ -14348,6 +14394,25 @@ mod tests {
         ));
         // A settled row is never live.
         assert!(!activity_group_is_live(false, 1, &[work("reasoning")]));
+    }
+
+    #[test]
+    fn a_streaming_block_keeps_settled_parses_cached() {
+        let settled = parse_blocks_cached("# Settled\n\nkept\n");
+        // Far more live versions than the content cache holds.
+        let mut text = String::from("Streaming");
+        for _ in 0..200 {
+            text.push_str(" more");
+            parse_blocks_live((7, 4096), &text);
+        }
+        assert!(
+            Rc::ptr_eq(&settled, &parse_blocks_cached("# Settled\n\nkept\n")),
+            "live versions must not evict a settled parse"
+        );
+        // An unchanged live frame reuses its slot instead of reparsing.
+        let first = parse_blocks_live((7, 4096), &text);
+        assert!(Rc::ptr_eq(&first, &parse_blocks_live((7, 4096), &text)));
+        assert_eq!(LIVE_PARSE_SLOTS.with(|slots| slots.borrow().len()), 1);
     }
 
     #[test]

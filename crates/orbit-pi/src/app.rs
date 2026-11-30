@@ -2302,19 +2302,13 @@ impl OrbitApp {
             })
         };
 
-        // Probe the runtime pieces we need (pi, node, git) so the setup page
-        // can show install commands when something is missing.
-        let deps = onboarding::check_dependencies();
-        // How pi was installed, derived from the launcher the probe already
-        // resolved — no extra `pi --version` spawn at startup.
-        let pi_install = {
-            let mut installation = crate::pi_install::detect_from_bin(onboarding::locate("pi"));
-            installation.version = deps
-                .iter()
-                .find(|dep| dep.bin == "pi")
-                .and_then(|dep| dep.version.clone());
-            installation
-        };
+        // Find the runtime pieces we need (pi, node, git) so the setup page
+        // can show install commands when something is missing. Their versions
+        // load off the UI thread right after (`load_dependency_versions`).
+        let deps = onboarding::locate_dependencies();
+        // How pi was installed, derived from the launcher the lookup already
+        // resolved; its version arrives with the others.
+        let pi_install = crate::pi_install::detect_from_bin(onboarding::locate("pi"));
         let host = platform::host();
 
         // Right side pane: Review (git diff).
@@ -3192,6 +3186,7 @@ impl OrbitApp {
         app.refresh_sidebar_branches(cx);
         // Check for a newer pi in the background; a newer release installs
         // itself through pi's own updater (see `pi_update_ui`).
+        app.load_dependency_versions(cx);
         app.check_pi_update_on_launch(cx);
         // Each remote host's sessions for the sidebar; a server that wants a
         // password waits for its group's refresh button.
