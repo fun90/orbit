@@ -11,7 +11,7 @@
 //! hairline. Chrome is spent only where it earns its weight.
 //!
 //! **OWN-WORLD.** Orbit's instrument panel, inherited whole: canvas ground,
-//! one raised card per section, one accent on the active series,
+//! one raised card per section, categorical model ink on data marks,
 //! hairlines inside the cards, tabular mono figures.
 //!
 //! **STORY.** One continuous read, top to bottom: the operator reads the four
@@ -49,7 +49,7 @@ use gpui::{
 };
 
 use super::aggregate::{
-    row_change, Breakdown, BucketRow, ChartMetric, ChartStyle, GroupRow, LatencyMetric,
+    row_change, Breakdown, BucketRow, ChartMetric, ChartStyle, GroupRow, Highlight, LatencyMetric,
     LatencyStats, ModelSpotlight, RowChange, SessionRow, ToolRow, UsageSnapshot,
 };
 use super::chart;
@@ -118,10 +118,36 @@ impl Render for UsagePage {
             1
         };
 
+        // DEBUG-PERF (temporary): stamp the frame's phases.
+        let t_render = std::time::Instant::now();
+        let first = std::rc::Rc::new(std::cell::Cell::new(None::<std::time::Instant>));
+        let first_w = first.clone();
+        let probe_a = gpui::canvas(
+            move |_, _, _| first_w.set(Some(std::time::Instant::now())),
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .size_0();
+        let first_r = first.clone();
+        let probe_z = gpui::canvas(
+            |_, _, _| (),
+            move |_, _, _, _| {
+                if let Some(pre) = first_r.get() {
+                    eprintln!(
+                        "PERF frame build+layout {:?} prepaint+paint {:?}",
+                        pre - t_render,
+                        pre.elapsed()
+                    );
+                }
+            },
+        )
+        .absolute()
+        .size_0();
         div()
             .size_full()
             .flex()
             .flex_col()
+            .child(probe_a)
             .bg(theme.page_canvas())
             .text_color(theme.text_primary)
             .font_family(theme::ui_font_family())
@@ -151,10 +177,17 @@ impl Render for UsagePage {
                                     .pt(DynamicSpacing::Base20.px(&theme))
                                     .flex()
                                     .flex_col()
-                                    .child(self.body(theme, kpi_cols, window, cx)),
+                                    .child({
+                                // DEBUG-PERF (temporary)
+                                let t0 = std::time::Instant::now();
+                                let el = self.body(theme, kpi_cols, window, cx);
+                                eprintln!("PERF usage body build {:?}", t0.elapsed());
+                                el
+                            }),
                             ),
                     ),
             )
+            .child(probe_z)
     }
 }
 
@@ -777,6 +810,8 @@ impl UsagePage {
             return self.empty_store_state(theme, index.unreadable_files);
         }
 
+        let skip_list = std::env::var("ORBIT_USAGE_SKIP").unwrap_or_default();
+        let skip = |name: &str| skip_list.split(',').any(|n| n == name);
         // One continuous read: the board, the trend, the audit, then the long
         // view — the section selectors inside each card do the narrowing the
         // old page tabs used to. The year calendar closes the page: it reads a
@@ -786,12 +821,13 @@ impl UsagePage {
             .flex()
             .flex_col()
             .gap(DynamicSpacing::Base20.px(&theme))
-            .child(self.summary_card(snapshot, theme, kpi_cols, cx))
-            .child(self.activity_section(snapshot, theme, cx))
-            .children(self.spotlight_section(theme, kpi_cols < 4, cx))
-            .child(self.breakdown_section(snapshot, theme, if kpi_cols >= 4 { 4 } else { 2 }, cx))
-            .child(self.details_section(snapshot, theme, window, cx))
-            .child(self.daily_section(snapshot, theme, cx))
+            // DEBUG-PERF (temporary): drop sections named in ORBIT_USAGE_SKIP.
+            .when(!skip("summary"), |d| d.child(self.summary_card(snapshot, theme, kpi_cols, cx)))
+            .when(!skip("activity"), |d| d.child(self.activity_section(snapshot, theme, cx)))
+            .when(!skip("spotlight"), |d| d.children(self.spotlight_section(theme, kpi_cols < 4, cx)))
+            .when(!skip("breakdown"), |d| d.child(self.breakdown_section(snapshot, theme, if kpi_cols >= 4 { 4 } else { 2 }, cx)))
+            .when(!skip("details"), |d| d.child(self.details_section(snapshot, theme, window, cx)))
+            .when(!skip("daily"), |d| d.child(self.daily_section(snapshot, theme, cx)))
             .into_any_element()
     }
 
@@ -949,6 +985,7 @@ impl UsagePage {
                 labels,
                 peak: spot.peak,
                 hover: self.spotlight_hover(),
+                color: self.model_color(spot.model, theme),
                 theme,
                 reduced_motion: theme::reduce_motion(cx),
             },
@@ -1032,6 +1069,7 @@ impl UsagePage {
     /// is named for, and two quieter ones under it.
     fn spotlight_figures(&self, spot: &ModelSpotlight, theme: Theme, stacked: bool) -> AnyElement {
         let (path, color) = self.breakdown_glyph("models", spot.model, theme);
+        let model_color = self.model_color(spot.model, theme);
         let first_used = spot
             .first_used_ms
             .and_then(super::model::local_datetime)
@@ -1065,7 +1103,7 @@ impl UsagePage {
                         .text_size(theme.ui_px(size))
                         .line_height(theme.ui_px(size) * 1.1)
                         .font_weight(FontWeight::MEDIUM)
-                        .text_color(theme.text_primary)
+                        .text_color(model_color)
                         .child(value),
                 )
                 .child(ellipsis_line(
@@ -2087,6 +2125,7 @@ impl UsagePage {
                         Some(chart::ChartHighlight {
                             series,
                             label: highlight.label(index)?,
+                            color: self.highlight_color(highlight, theme),
                         })
                     }),
                 self.previous_series(),
@@ -2114,6 +2153,19 @@ impl UsagePage {
         }
 
         content.into_any_element()
+    }
+
+    /// Resolve only at paint time so a palette switch updates every model mark.
+    fn model_color(&self, model: u16, theme: Theme) -> Hsla {
+        self.model_color_slot(model)
+            .map_or(theme.text_secondary, |slot| theme.data_color(slot))
+    }
+
+    fn highlight_color(&self, highlight: Highlight, theme: Theme) -> Hsla {
+        match highlight {
+            Highlight::Model(model) => self.model_color(model, theme),
+            Highlight::Provider(_) | Highlight::Workspace(_) => theme.accent,
+        }
     }
 
     /// The trend's "highlight one against the total" chip and its picker.
@@ -2188,13 +2240,13 @@ impl UsagePage {
     }
 
     /// The chart's key, drawn only when the line is being read against
-    /// something: a highlighted slice (accent, with its share of the range)
+    /// something: a highlighted slice (identity color, with its range share)
     /// over the total (quiet ink), and/or the previous window (dashed).
     fn chart_legend(&self, snapshot: &UsageSnapshot, theme: Theme) -> Option<AnyElement> {
         let highlighted = self.trend_highlight().and_then(|highlight| {
             let label = highlight.label(self.index()?)?;
             let series = self.trend_highlight_series()?;
-            Some((label, series))
+            Some((label, series, self.highlight_color(highlight, theme)))
         });
         let comparing = self.previous_series().is_some();
         if highlighted.is_none() && !comparing {
@@ -2233,7 +2285,7 @@ impl UsagePage {
         };
         let mut items: Vec<AnyElement> = Vec::new();
         match highlighted {
-            Some((label, series)) => {
+            Some((label, series, color)) => {
                 let mut slice = super::aggregate::Totals::default();
                 for point in &series.points {
                     slice.add(&point.totals);
@@ -2253,7 +2305,7 @@ impl UsagePage {
                     ),
                     None => label,
                 };
-                items.push(item(swatch(theme.accent, false), text, theme.text_primary));
+                items.push(item(swatch(color, false), text, theme.text_primary));
                 items.push(item(
                     swatch(theme.text_muted, false),
                     tr!("usage.total"),
@@ -2261,7 +2313,7 @@ impl UsagePage {
                 ));
             }
             None => items.push(item(
-                swatch(theme.accent, false),
+                swatch(theme.text_secondary, false),
                 tr!("usage.this_period"),
                 theme.text_primary,
             )),
@@ -2857,6 +2909,7 @@ impl UsagePage {
                         column,
                         row,
                         self.breakdown_glyph(kind, row.id, theme),
+                        (kind == "models").then(|| self.model_color(row.id, theme)),
                         theme,
                     ),
                     "requests" => text_cell(
@@ -3089,6 +3142,11 @@ impl UsagePage {
                         share: fraction,
                         change,
                         bar: legend_fill(row.totals.tokens.total, leader),
+                        color: if kind == "models" {
+                            self.model_color(target, theme)
+                        } else {
+                            theme.accent
+                        },
                         selected,
                     },
                     theme,
@@ -3158,6 +3216,7 @@ impl UsagePage {
                         share: fraction,
                         change: None,
                         bar: legend_fill(row.calls, leader),
+                        color: theme.accent,
                         selected: false,
                     },
                     theme,
@@ -4738,6 +4797,8 @@ struct RankTile {
     change: Option<RowChange>,
     /// The track's fill, 0..=1: the row's value against the leader's.
     bar: f64,
+    /// Model identity ink; other dimensions retain the app accent.
+    color: Hsla,
     /// The row's key is in the page's scope.
     selected: bool,
 }
@@ -4764,7 +4825,7 @@ fn rank_tile(
     reduced_motion: bool,
 ) -> Stateful<gpui::Div> {
     let (path, color) = tile.glyph;
-    let track = legend_bar(&id, tile.bar, theme.accent, theme, reduced_motion);
+    let track = legend_bar(&id, tile.bar, tile.color, theme, reduced_motion);
     let change: Option<AnyElement> = tile.change.map(|change| match change {
         // A first appearance is a status word, so it takes the quiet tag.
         RowChange::New => Badge::new(
@@ -4957,12 +5018,28 @@ fn breakdown_name_cell(
     column: &Column,
     row: &GroupRow,
     glyph: (SharedString, Hsla),
+    model_color: Option<Hsla>,
     theme: Theme,
 ) -> AnyElement {
     let (path, color) = glyph;
+    // A separate data swatch: the provider's brand mark stays faithful and
+    // model labels retain the table's neutral ink.
+    let mark = div()
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(DynamicSpacing::Base06.px(&theme))
+        .children(model_color.map(|color| {
+            div()
+                .flex_none()
+                .size(DynamicSpacing::Base08.px(&theme))
+                .rounded(Radius::Small.px(&theme))
+                .bg(color)
+        }))
+        .child(icon_dyn(path, IconSize::Medium.px(&theme), color));
     two_line_cell(
         column,
-        Some(icon_dyn(path, IconSize::Medium.px(&theme), color).into_any_element()),
+        Some(mark.into_any_element()),
         row.label.clone(),
         row.sub.clone(),
         theme,

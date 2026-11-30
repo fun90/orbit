@@ -258,7 +258,7 @@ signature hue inside the same grammar.
 
 ### Primary
 - **Accent** (`#2F64CF` dark / `#286CF0` light in the reference Orbit Azure palette): selection
-  accents, links, the active data series, the caret, and the inline-code wash. `accent`
+  accents, links, non-model highlighted data series, the caret, and the inline-code wash. `accent`
   is the fill role; `accent_text` (`#7EA6F2` dark / `#1F5DD8` light) is the readable
   foreground role for links, icons, keywords, and mentions. `accent_fg` is the foreground
   on the fill. Never decoration, and never an automatic primary-button fill — the
@@ -294,6 +294,16 @@ ramp reads as graphite beside the blue accent rather than as flat grey.
   Muted clears 4.5:1 against every row wash it can land on — hover, active and
   selected — not just against the canvas. That is what sets it, and it is why a
   palette's muted ink sits closer to its secondary ink than its disabled ink.
+
+### Categorical data
+`Theme::data_color(slot)` supplies twelve distinct model-identity colors for
+Usage bars, swatches and model readouts, then repeats. Adjacent slots step around a
+curated categorical wheel, with brighter swatches in dark themes and darker,
+saturated counterparts in light themes for readable ink. These are content colors, not
+action or status roles. Labels stay neutral and provider brand marks
+retain their own colors. Resolve on paint, never cache an `Hsla` in page state.
+Full-strength colors clear 4.5:1 on canvas/raised surfaces and 3:1 on row washes
+in every palette; labels and numeric values also identify each series.
 
 ### Named Rules
 **The One Accent Rule.** The accent appears on ≤10% of any screen. If two things are

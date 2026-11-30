@@ -2099,6 +2099,30 @@ impl Theme {
         px(value * (self.ui.terminal_font_size / 13.))
     }
 
+    /// Number of distinct categorical data colors before the palette repeats.
+    pub const DATA_COLOR_COUNT: usize = 12;
+
+    /// Curated categorical data ink, not action or status. Adjacent slots move
+    /// roughly a wheel-step apart, so neighboring models separate cleanly;
+    /// dark themes use bright swatches and light themes use darker, saturated
+    /// counterparts readable as numeric ink on pale surfaces. Labels stay
+    /// neutral and colors are resolved only at paint time.
+    pub fn data_color(self, slot: usize) -> Hsla {
+        const DARK: [u32; Theme::DATA_COLOR_COUNT] = [
+            0xef6f6c, 0xeba65d, 0xe8d15e, 0xc2e36b, 0x72d99a, 0x5ed8c5,
+            0x62c9ed, 0x6f9bf1, 0x8d8bf2, 0xb47df3, 0xd983e8, 0xef7fb4,
+        ];
+        const LIGHT: [u32; Theme::DATA_COLOR_COUNT] = [
+            0xa12622, 0xa34d11, 0x6f6200, 0x316f24, 0x1f6f32, 0x0d7a5a,
+            0x0b6e8f, 0x2553b8, 0x5638c8, 0x7d4fbf, 0xa33aa5, 0xad2f68,
+        ];
+        let colors = match self.mode {
+            ThemeMode::Dark => DARK,
+            ThemeMode::Light => LIGHT,
+        };
+        hex(colors[slot % Self::DATA_COLOR_COUNT])
+    }
+
     /// Paint color for one syntax token, shared by transcript code blocks
     /// and the review diff so both read as the same editor. Each palette
     /// carries its own `syn_*` colors (so a ported editor theme keeps its
@@ -2669,6 +2693,51 @@ mod tests {
         let (l1, l2) = (lum(ink), lum(surface));
         let (hi, lo) = if l1 > l2 { (l1, l2) } else { (l2, l1) };
         (hi + 0.05) / (lo + 0.05)
+    }
+
+    #[test]
+    fn categorical_data_colors_are_distinct_and_visible_in_every_theme() {
+        for id in ThemeId::ALL {
+            let theme = Theme::for_id(id);
+            for slot in 0..Theme::DATA_COLOR_COUNT {
+                let color = theme.data_color(slot);
+                assert_eq!(color.a, 1.0);
+                assert!(
+                    color.s >= 0.45,
+                    "{id:?}: data slot {slot} must stay vivid"
+                );
+                assert_eq!(color, theme.data_color(slot + Theme::DATA_COLOR_COUNT));
+                for earlier in 0..slot {
+                    assert_ne!(color, theme.data_color(earlier), "{id:?}: slots collide");
+                }
+                // Adjacent slots sit a wheel-step apart; measure the gap.
+                let hue = |color: Hsla| (color.h * 360.0).rem_euclid(360.0);
+                if slot > 0 {
+                    let gap = (hue(color) - hue(theme.data_color(slot - 1))).abs();
+                    let gap = gap.min(360.0 - gap);
+                    assert!(
+                        gap >= 10.0,
+                        "{id:?}: data slot {slot} is too close in hue to the previous slot ({gap:.0})"
+                    );
+                }
+                for surface in [theme.background, theme.surface_elevated] {
+                    assert!(
+                        theme_contrast(color, surface) >= 4.5,
+                        "{id:?}: data slot {slot} must be readable"
+                    );
+                }
+                for surface in [
+                    theme.surface_hover,
+                    theme.surface_active,
+                    theme.surface_selected,
+                ] {
+                    assert!(
+                        theme_contrast(color, surface) >= 3.0,
+                        "{id:?}: data slot {slot} must remain visible on rows"
+                    );
+                }
+            }
+        }
     }
 
     /// The sidebar's project ink is derived, not authored: primary ink leaned

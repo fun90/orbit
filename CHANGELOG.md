@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Model colors on Usage.** Each model now carries a consistent, vibrant
+  color across breakdown bars, table swatches, spotlight bars and readouts,
+  and its highlighted timeline and legend. Sorting, searching and changing
+  dates or filters keep the same colors; provider logos and labels stay unchanged.
+  A curated wheel steps adjacent model colors apart, with brighter dark-theme and
+  darker light-theme variants.
+
 - **A cleaner Usage page.** Usage over time now draws one bar per day (switch
   back to the area chart with **Bars / Area**; the choice is remembered). A new
   **Model spotlight** card shows your top model in the range on its own: its

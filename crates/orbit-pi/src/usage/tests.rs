@@ -15,6 +15,93 @@ use super::page::{
 };
 use super::table::{FailureRow, FailureSort};
 
+#[test]
+fn model_colors_follow_provider_and_raw_id_not_scan_order_or_display_label() {
+    let identities = [
+        ("z-provider", "shared"),
+        ("a-provider", "ns/shared"),
+        ("a-provider", "shared"),
+        ("a-provider", "other/shared"),
+    ];
+    let mut first = Fixture::default();
+    let mut rescan = Fixture::default();
+    for (provider, model) in identities {
+        first.model(provider, model);
+    }
+    for (provider, model) in identities.into_iter().rev() {
+        rescan.model(provider, model);
+    }
+    // Every display label is "shared", but all four identities need a slot.
+    let slots = model_color_slots(&first.index);
+    let rescanned = model_color_slots(&rescan.index);
+    assert_eq!(slots, [3, 0, 2, 1]);
+    for (ix, model) in first.index.models.iter().enumerate() {
+        let provider = &first.index.providers[model.provider as usize].id;
+        let other = rescan
+            .index
+            .models
+            .iter()
+            .position(|candidate| {
+                candidate.id == model.id
+                    && rescan.index.providers[candidate.provider as usize].id == *provider
+            })
+            .unwrap();
+        assert_eq!(slots[ix], rescanned[other]);
+    }
+}
+
+#[test]
+fn model_colors_keep_full_catalog_slots_through_ranking_search_and_date_filters() {
+    use super::page::ranked_breakdown_top;
+
+    let now = anchor();
+    let day = 86_400_000;
+    let mut fixture = Fixture::default();
+    let session = fixture.session("/tmp/orbit", "colors", now - 40 * day, vec![]);
+    fixture.request(session, ("p", "zeta"), now - 10 * day, 900, 0, 0, 0);
+    fixture.request(session, ("p", "alpha"), now - day, 100, 0, 0, 0);
+    fixture.request(session, ("p", "zeta"), now - day, 1, 0, 0, 0);
+    // A model absent from both ranges still reserves its catalog slot.
+    fixture.request(session, ("p", "middle"), now - 40 * day, 10, 0, 0, 0);
+    let index = fixture.build();
+    let slots = model_color_slots(&index);
+    for (preset, leader) in [(RangePreset::Last7, "alpha"), (RangePreset::Last30, "zeta")] {
+        let mut filter = UsageFilter::new(DateRange::for_preset(preset, now));
+        let snapshot = UsageSnapshot::compute(&index, &filter);
+        assert_eq!(snapshot.models.rows[0].label, leader);
+        let mut sorted = snapshot.models.rows.clone();
+        sorted.sort_by(|a, b| a.label.cmp(&b.label));
+        assert_eq!(
+            sorted
+                .iter()
+                .map(|r| slots[r.id as usize])
+                .collect::<Vec<_>>(),
+            [0, 2]
+        );
+        let searched = ranked_breakdown_top(&snapshot.models, "zeta", 8);
+        assert_eq!(searched.len(), 1);
+        assert_eq!(slots[searched[0].id as usize], 2);
+        filter.models = vec![searched[0].id];
+        let filtered = UsageSnapshot::compute(&index, &filter);
+        assert_eq!(filtered.models.rows.len(), 1);
+        assert_eq!(slots[filtered.models.rows[0].id as usize], 2);
+    }
+}
+
+#[test]
+fn model_colors_assign_every_supported_slot_without_hash_collisions() {
+    let mut fixture = Fixture::default();
+    let count = crate::theme::Theme::DATA_COLOR_COUNT;
+    for model in 0..count {
+        fixture.model("provider", &format!("model-{model:02}"));
+    }
+    assert_eq!(
+        model_color_slots(&fixture.index),
+        (0..count).collect::<Vec<_>>()
+    );
+    assert!(model_color_slots(&UsageIndex::default()).is_empty());
+}
+
 /// A tiny builder for synthetic indexes.
 #[derive(Default)]
 struct Fixture {

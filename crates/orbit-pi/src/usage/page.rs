@@ -793,6 +793,8 @@ pub type Close = Rc<dyn Fn(&mut Window, &mut App)>;
 pub struct UsagePage {
     scanner: UsageScanner,
     index: Option<Rc<UsageIndex>>,
+    /// Full-catalog ordinals, rebuilt only when a scan arrives; never colors.
+    model_color_slots: Vec<usize>,
     snapshot: Option<Rc<UsageSnapshot>>,
     /// The snapshot no longer matches the filter or the index.
     dirty: bool,
@@ -1000,6 +1002,7 @@ impl UsagePage {
         Self {
             scanner: UsageScanner::start(),
             index: None,
+            model_color_slots: Vec::new(),
             snapshot: None,
             dirty: true,
             filter: UsageFilter::new(range),
@@ -1139,6 +1142,7 @@ impl UsagePage {
             };
             let index = Rc::new(index);
             self.prune_filter(&index);
+            self.model_color_slots = model_color_slots(&index);
             self.index = Some(index);
             self.dirty = true;
             changed = true;
@@ -1295,6 +1299,10 @@ impl UsagePage {
         self.chart_style = style;
         self.persist();
         cx.notify();
+    }
+
+    pub(super) fn model_color_slot(&self, model: u16) -> Option<usize> {
+        self.model_color_slots.get(model as usize).copied()
     }
 
     /// The model spotlight for the current snapshot, if the range has a model.

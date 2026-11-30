@@ -344,8 +344,8 @@ pub struct TimeSeries {
 // ── highlight ──────────────────────────────────────────────────────────────
 
 /// One model, provider or workspace the trend singles out against the total.
-/// The chart draws the total in quiet ink and this slice in the accent, so a
-/// comparison never needs a second hue.
+/// The chart draws the total in quiet ink and this slice in its model color
+/// (or the app accent for provider/workspace highlights).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Highlight {
     Model(u16),

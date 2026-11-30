@@ -19,7 +19,10 @@ A live session — streaming transcript, tool rows, and the composer:
 Usage — requests, tokens, cost, and cache, read from your own sessions; point at any
 summary sparkline to read that day across the whole row. Usage over time draws bars (or an
 area), a **Model spotlight** card reads your top model on its own, and Breakdown ranks models,
-workspaces, providers and tools as tiles with their change against the previous period:
+workspaces, providers and tools as tiles with their change against the previous period.
+Models share vivid, distinct colors across breakdown bars, table swatches, the spotlight
+and highlighted timelines, with readable dark/light variants. Colors stay consistent when sorting or filtering (twelve color
+slots; catalog additions/removals can reassign them):
 
 ![Orbit's Usage page with request, token, cost, and cache metrics above a tokens-over-time chart.](marketing/public/screens/usage.png)
 

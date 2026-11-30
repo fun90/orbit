@@ -213,13 +213,13 @@ the four figures read the range at rest, and pointing at any line points the who
 bucket — figure, date, change, and secondary line — with the line drawn in on first paint,
 morphed when the range changes, and highlighted (no hover animation) where the pointer reads. Usage over time draws **Bars** (the
 default) or **Area** (`ChartStyle`, persisted as `chart_style` in `~/.orbit-pi/usage.json`): bars
-take the accent at rest and full strength under the pointer, a highlighted slice is drawn from
+use neutral ink for totals, a highlighted slice is drawn from
 the same baseline inside the total's quiet-ink bars, and the previous window stays a dashed line.
 The **Model spotlight** card (`aggregate::model_spotlight`, one pass over the requests) reads the
 range's top model — or one picked from its "Also used" links, kept for the session only — as a
 large token figure with sessions and cost (requests when the model has no price table), the
 provider and the first-ever request date, and a bar strip of its tokens per bucket: faint
-tracks, quiet-ink bars, one lit bar (the hovered bucket, else the peak) with its figure, and only
+tracks, model-colored bars, one lit bar (the hovered bucket, else the peak) with its figure, and only
 the first and last dates on the axis. The Breakdown section's four tabs share one ranked tile
 grid (`rank_tile` / `rank_grid`, four columns on a wide page, two on a narrow one, cut by the
 board's hairlines): rank, a brand tile from the picker's own marks, the name, the figure large
@@ -1213,6 +1213,19 @@ MCP server switch and Settings' sidebar toggle are the shared `ui::switch`, MCP
 tags are `Badge`s on a card-tinted face, the extension dialog's input is a
 `TextField`, the open Settings section reads `selected_wash`, and the top-bar
 chips' gradient stops are `Theme::header_chip_fill` / `header_chip_lift`.
+
+Usage models share categorical colors across breakdown tracks, table swatches,
+spotlight bars/readouts and highlighted-model timelines/legends. Provider brand
+marks and labels stay faithful/neutral; totals and previous periods stay neutral,
+and provider/workspace/tool breakdowns keep the app accent. `model_color_slots`
+assigns ordinals from the full catalog sorted by provider id + raw model id, not
+scan order or usage rank, so sorting, searching, filtering and date changes do not
+recolor a model. Rescans of the same catalog retain assignments; adding/removing
+identities can shift later slots. `Theme::data_color` resolves twelve vivid,
+saturated slots at paint time (then repeats); adjacent slots step around a curated
+categorical wheel, with brighter dark-theme and darker light-theme variants,
+independent of the UI accent. No persistence, dependencies or stacked-chart redesign. Palette contrast
+and assignment regression tests cover the contract.
 
 Appearance's interface-font picker includes bundled Onest in Regular, Medium,
 SemiBold, and Bold weights; it works offline without an OS font installation.

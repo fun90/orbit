@@ -110,6 +110,7 @@ and their reference values are `DESIGN.md` §Colors.
 | Ink | `text_primary`, `text_secondary`, `text_muted`, `text_disabled` | Emphasis comes from ink weight and size, never from hue. |
 | Accent | `accent`, `accent_hover`, `accent_pressed`, `accent_fg`, `accent_text` | `accent_text` is the readable role for links, icons, keywords and mentions; `accent` is a fill, and never an automatic primary-button fill. |
 | Primary action | `action`, `action_hover`, `action_pressed`, `action_fg` | A palette may key this to its accent or to a neutral step; the separation is what lets an identity keep its buttons. |
+| Categorical data | `Theme::data_color(slot)` | Twelve vivid, saturated model-identity slots, then repeats; adjacent slots step around a curated wheel, with brighter dark-theme and darker light-theme variants, independent of the UI accent. Content color, not action/status. Usage bars, swatches and model readouts share the slot, labels stay neutral and brand marks faithful. Resolve at paint time. Full-strength colors hold ≥4.5:1 on canvas/raised surfaces and ≥3:1 on row washes in every palette. |
 | Status | `success`, `warning`, `error`, `error_hover`, `error_fg`, `info` | `error` is the danger role. Status reinforces a label that already reads; it is never the only signal. |
 | Focus | `focus_ring` | Defined and contrast-tested, but no component paints it: Orbit draws no focus ring (product decision). Do not reintroduce one without the user asking. |
 | Text selection | `selection`, `selection_fg` | A text wash (transcript, editor, terminal), not a surface. |
@@ -128,7 +129,7 @@ never paints a literal colour and never re-derives one with an ad-hoc opacity.
 light, with each palette's own accent and its own surface ramp. Do not introduce
 a universal dark palette and do not normalise a palette toward the reference one.
 Content that owns its colours is the exception: terminal ANSI, syntax roles,
-file-type brand marks and diff washes.
+categorical data, file-type brand marks and diff washes.
 
 **The Instant-Switch Rule.** A palette change replaces the `Theme` global and
 every surface repaints from it; no widget caches a colour at construction, and a

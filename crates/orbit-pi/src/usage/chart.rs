@@ -6,11 +6,10 @@
 //! the readout card — the page's own interaction, in the page's own type
 //! (§18/§56).
 //!
-//! Restraint is the point (§17): one accent, no rainbow.
-//! The chart is a measurement, not a poster. Comparing one model, provider or
-//! workspace against the rest keeps that rule: the total steps back to quiet
-//! ink and the highlighted slice takes the accent, so two layers never need a
-//! second hue.
+//! Restraint is the point (§17): one highlighted slice, not a stacked rainbow.
+//! Totals and previous periods use quiet ink. A model slice takes its shared
+//! categorical data color; provider and workspace slices keep the app accent.
+//! Model identity colors are data, not extra chrome accents.
 
 use std::{cell::Cell, rc::Rc};
 
@@ -93,6 +92,7 @@ fn axis_label(value: f64, metric: ChartMetric) -> String {
 pub struct ChartHighlight<'a> {
     pub series: &'a TimeSeries,
     pub label: String,
+    pub color: Hsla,
 }
 
 /// A bucket's plotted values, with a missing or negative measure drawn at 0.
@@ -116,7 +116,7 @@ fn plotted(series: &TimeSeries, metric: ChartMetric, latency_metric: LatencyMetr
 /// `on_hover` reports the bucket under the pointer (or nothing when the
 /// pointer leaves the plot), so the page keeps the readout in its own state
 /// and the marker and card always agree. With a `highlight`, the total is
-/// drawn in quiet ink and the slice in the accent on top of it.
+/// drawn in quiet ink and the slice in its identity color on top of it.
 #[allow(clippy::too_many_arguments)]
 pub fn timeline(
     id: &'static str,
@@ -169,7 +169,9 @@ pub fn timeline(
     let hover = hover.filter(|ix| *ix < values.len());
     let selected = selected.filter(|ix| *ix < values.len());
     let count = values.len();
-    let accent = theme.accent;
+    let accent = highlight
+        .as_ref()
+        .map_or(theme.text_secondary, |slice| slice.color);
 
     // X labels: one every `tick_margin` buckets, so names never collide.
     let tick_margin = if count <= MAX_X_LABELS {
@@ -283,13 +285,13 @@ pub fn timeline(
         .child(x_axis_labels(series, count, tick_margin, theme))
         // A selected bucket keeps a visible band so the active time scope is
         // obvious even after the pointer leaves (§73).
-        .children(selected.map(|ix| selection_band(ix, count, theme)))
+        .children(selected.map(|ix| selection_band(ix, count, accent)))
         // The page owns the pointer: one invisible cell per bucket, plus a
         // guide line and a marker drawn over the plot.
         .children(
             hover
                 .filter(|_| style == ChartStyle::Area)
-                .map(|ix| marker(ix, count, marked[ix], max, theme)),
+                .map(|ix| marker(ix, count, marked[ix], max, accent, theme)),
         )
         .child(
             div()
@@ -325,8 +327,8 @@ pub fn timeline(
 
 /// The plot's geometry, painted directly: a dashed grid, the baseline, the
 /// filled area under the series, then the series line on top. With an
-/// `overlay` the total is painted in `ink` and the overlay in the accent over
-/// it, on the same curve recipe.
+/// `overlay` the total is painted in `ink` and the overlay in its series color
+/// over it, on the same curve recipe.
 ///
 /// Points sit at their bucket's center, so the marker and the selection band —
 /// both positioned from the same fractions — land on the line (§73).
@@ -419,8 +421,8 @@ fn plot_canvas(
                 .as_deref()
                 .filter(|overlay| overlay.len() == n)
                 .map(shapes);
-            // The total takes the accent alone, or steps back to quiet ink
-            // when a slice is drawn over it.
+            // Without a slice, `accent` is neutral series ink. With a slice,
+            // the total steps back and `accent` carries the slice's color.
             let base = if overlay_shapes.is_some() {
                 ink
             } else {
@@ -434,8 +436,8 @@ fn plot_canvas(
             };
             window.with_content_mask(Some(mask), |window| {
                 if style == ChartStyle::Bars {
-                    // Bars: the total in the accent (or quiet ink under a
-                    // slice), the slice from the same baseline inside it, and
+                    // Bars: the neutral total, the colored slice from the
+                    // same baseline inside it, and
                     // the bucket under the pointer at full strength. The
                     // previous window stays a dashed line over the bars.
                     let slot = width / n as f32;
@@ -585,13 +587,14 @@ pub struct SpotlightBars<'a> {
     pub labels: Vec<String>,
     pub peak: Option<usize>,
     pub hover: Option<usize>,
+    pub color: Hsla,
     pub theme: Theme,
     pub reduced_motion: bool,
 }
 
 /// The spotlight's bars: no y axis and no grid, just a faint track behind each
-/// bucket, the bars in quiet ink, and one lit bar — the one under the pointer,
-/// else the peak — in the accent with its figure above it. The axis names only
+/// bucket, the bars in the model's color, and one lit bar — under the pointer,
+/// else the peak — at full strength with its figure above it. The axis names only
 /// the first and last bucket. Restraint carries the read (§17).
 pub fn spotlight_bars(
     spec: SpotlightBars<'_>,
@@ -603,6 +606,7 @@ pub fn spotlight_bars(
         labels,
         peak,
         hover,
+        color,
         theme,
         reduced_motion,
     } = spec;
@@ -615,8 +619,8 @@ pub fn spotlight_bars(
     let grow = Rc::new(Cell::new(1.0_f32));
     let paint_grow = grow.clone();
     let track = theme.text_muted.opacity(0.07);
-    let ink = theme.text_muted.opacity(0.5);
-    let accent = theme.accent;
+    let ink = color.opacity(0.78);
+    let accent = color;
     let bars = canvas(
         |_, _, _| (),
         move |bounds: Bounds<gpui::Pixels>, _, window, _| {
@@ -688,7 +692,7 @@ pub fn spotlight_bars(
                     .font(crate::ui::style::text::num_font())
                     .text_size(TextSize::Small.px(&theme))
                     .font_weight(FontWeight::MEDIUM)
-                    .text_color(theme.text_primary)
+                    .text_color(color)
                     .child(format::compact(value)),
             )
             .child(div().h(px(4.)));
@@ -911,7 +915,7 @@ fn x_axis_labels(
 /// percentage margin would resolve against the *width* and park the dot on the
 /// baseline. Its ring is the page background, so the marker reads as a point on
 /// the line rather than a blob over it.
-fn marker(ix: usize, count: usize, value: f64, max: f64, theme: Theme) -> AnyElement {
+fn marker(ix: usize, count: usize, value: f64, max: f64, color: Hsla, theme: Theme) -> AnyElement {
     let fraction = (ix as f32 + 0.5) / count.max(1) as f32;
     let value_fraction = (value / max.max(f64::EPSILON)).clamp(0.0, 1.0) as f32;
     div()
@@ -920,7 +924,7 @@ fn marker(ix: usize, count: usize, value: f64, max: f64, theme: Theme) -> AnyEle
         .bottom(px(AXIS_GAP))
         .left(relative(fraction))
         .w(px(1.))
-        .bg(theme.accent.opacity(0.35))
+        .bg(color.opacity(0.35))
         .child(
             div()
                 .absolute()
@@ -931,13 +935,13 @@ fn marker(ix: usize, count: usize, value: f64, max: f64, theme: Theme) -> AnyEle
                 .rounded_full()
                 .border_2()
                 .border_color(theme.background)
-                .bg(theme.accent),
+                .bg(color),
         )
         .into_any_element()
 }
 
-/// The selected bucket's band: a restrained accent wash behind the point.
-fn selection_band(ix: usize, count: usize, theme: Theme) -> AnyElement {
+/// The selected bucket's band: a restrained series-color wash behind the point.
+fn selection_band(ix: usize, count: usize, color: Hsla) -> AnyElement {
     let fraction = (ix as f32 + 0.5) / count.max(1) as f32;
     div()
         .absolute()
@@ -946,7 +950,7 @@ fn selection_band(ix: usize, count: usize, theme: Theme) -> AnyElement {
         .left(relative(fraction))
         .w(relative(1.0 / count.max(1) as f32))
         .ml(relative(-0.5 / count.max(1) as f32))
-        .bg(theme.accent.opacity(0.10))
+        .bg(color.opacity(0.10))
         .into_any_element()
 }
 
