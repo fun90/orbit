@@ -50,6 +50,37 @@ pub(crate) trait SurfaceExt: Styled + ParentElement + Sized {
             .bg(theme.floating_fill(base))
     }
 
+    /// The tray layered onto the composer's top edge: its own raised surface
+    /// (`surface_elevated` under the floating material, so it reads as a
+    /// layer distinct from the composer's fill), rounded at the top, and open
+    /// at the bottom, where it sits on the composer's top border instead of
+    /// drawing one of its own. The caller insets it by the composer's corner
+    /// so its square bottom corners land on the composer's straight edge.
+    fn composer_tray(self, theme: &Theme) -> Self {
+        let radius = crate::theme::tokens::panel::RADIUS.px(theme);
+        let edge = theme.hairline();
+        let el = self.relative().rounded_t(radius);
+        let el = match theme.floating_glass_sigma() {
+            // The border channel carries the blur request, so the visible
+            // edge is an overlay: top and sides only.
+            Some(sigma) => el
+                .border_1()
+                .border_color(gpui::backdrop_blur_marker(sigma))
+                .child(
+                    gpui::div()
+                        .absolute()
+                        .inset_0()
+                        .rounded_t(radius)
+                        .border_t_1()
+                        .border_l_1()
+                        .border_r_1()
+                        .border_color(edge),
+                ),
+            None => el.border_t_1().border_l_1().border_r_1().border_color(edge),
+        };
+        el.bg(theme.floating_fill(theme.surface_elevated))
+    }
+
     /// A settings or Usage board: the page-scoped wallpaper treatment, or
     /// contrast-controlled floating glass over a bare dark workbench.
     fn board_surface(self, theme: &Theme, base: Hsla) -> Self {

@@ -303,10 +303,17 @@ helper; structural panes (sidebar, top bar) stay wallpaper-only. The composer
 uses the same contrast-controlled floating frost in dark palettes, with the
 wallpaper setting and accessibility fallbacks respected.
 
-The queue, run-status, approval and inline-question cards above the composer
-use `SurfaceExt::floating_card_surface`, including their existing semantic
-edges. They share the floating material and its opaque fallback; their layout,
-keyboard handling and state remain owned by each surface. Extension `setWidget`
+The queue, run-status, approval, inline-question and inline-dialog strips ride
+on **one tray layered onto the composer** (2026-11-30): `composer-tray`, built
+by `OrbitApp::composer_tray` on `SurfaceExt::composer_tray` — its own raised
+surface (`surface_elevated` under the floating material), rounded at the top,
+open at the bottom where it rests on the composer's top border, and inset by
+the composer's corner so its square bottom corners land on the composer's
+straight edge. The strips are bands on it with no surface of their own, divided
+by `hairline_subtle` rules between them (none above the first or below the
+last). The composer keeps its own card. Their layout, keyboard handling and
+state remain owned by each surface. A select dialog that is not inline keeps
+`floating_card_surface`. Extension `setWidget`
 cards, above or below the composer, take the same treatment on their code plane
 (`extension_widget_surface`). Cards and chips *inside* the frosted composer
 (the quote cards and the attachment tray's file chips) never add a blur of their own: they paint their face from the composer's

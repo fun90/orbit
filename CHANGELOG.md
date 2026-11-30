@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Queue and approvals sit on the composer.** Queued follow-ups, approval
+  requests, questions and the retry status now share one tray that rests on
+  top of the composer like a layer attached to it, instead of floating as
+  separate cards above it.
+
 - **Flat panels and lighter frosted glass.** The Explorer, Review, session
   details, the terminal and the Git, Usage and Files pages are flat panels
   again, flush with the window like the sidebar and divided by a thin line,

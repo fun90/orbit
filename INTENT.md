@@ -611,6 +611,13 @@ legacy app today:
 
 ### Implementation status (living)
 
+- **A tray layered onto the composer.** The run-status, question,
+  inline-dialog, approval and queue strips ride on one tray (`composer-tray`,
+  `SurfaceExt::composer_tray`) that rests on the composer's top edge: its own
+  raised surface, rounded at the top, open at the bottom, inset by the
+  composer's corner, with quiet rules between the strips. It replaces the
+  separate floating cards stacked above the composer.
+
 - **Lighter, consistent glass on flat panes.** Pages and docks (Explorer,
   Review, session details, the docked terminal) are flat panes like the
   sidebar: square, flush with the window and each other, one hairline where a

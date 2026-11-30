@@ -1053,3 +1053,51 @@ fn the_model_picker_never_covers_its_chip(cx: &mut gpui::TestAppContext) {
         );
     }
 }
+
+/// The queue rides on a tray layered onto the composer: its own surface,
+/// inset by the composer's corner on both sides, sitting directly on the
+/// composer's top edge with no gap — a layer docked to the card, not a
+/// separate card floating above it and not the same card.
+#[gpui::test]
+fn the_queue_tray_is_layered_onto_the_composer(cx: &mut gpui::TestAppContext) {
+    use crate::theme::{tokens::input, Theme, ThemeId};
+    use orbit_rpc::PendingQueue;
+
+    cx.update(|cx| cx.set_global(Theme::for_id(ThemeId::Orbit)));
+    let (app, cx) = cx.add_window_view(|_, cx| OrbitApp::new(cx));
+    let size = gpui::size(px(1000.), px(720.));
+    cx.simulate_resize(size);
+    cx.update(|_, cx| {
+        app.update(cx, |app, _| {
+            for dependency in &mut app.deps {
+                dependency.installed = true;
+            }
+            app.setup_open = false;
+            app.layout_restored = true;
+            app.sidebar_visible = false;
+            app.queue = PendingQueue {
+                steering: vec![],
+                follow_up: vec!["tidy the sidebar next".into()],
+            };
+        });
+    });
+    let _ = cx.draw(point(px(0.), px(0.)), size, |_, _| app.clone());
+
+    let tray = cx.debug_bounds("composer-tray").expect("tray drawn");
+    let queue = cx.debug_bounds("queue-bar").expect("queue drawn");
+    let composer = cx.debug_bounds("composer-box").expect("composer drawn");
+    let radius = cx.update(|_, cx| input::composer_radius(crate::theme::get(cx)));
+    let near = |a: Pixels, b: Pixels| (a - b).abs() <= px(1.5);
+    assert!(
+        queue.top() >= tray.top() && queue.bottom() <= tray.bottom() + px(0.5),
+        "the queue sits on the tray: {queue:?} in {tray:?}"
+    );
+    assert!(
+        near(tray.left(), composer.left() + radius) && near(tray.right(), composer.right() - radius),
+        "the tray is inset by the composer's corner: {tray:?} over {composer:?}"
+    );
+    assert!(
+        near(tray.bottom(), composer.top()),
+        "the tray rests on the composer's top edge: {tray:?} then {composer:?}"
+    );
+}

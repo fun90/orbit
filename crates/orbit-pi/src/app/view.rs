@@ -1540,18 +1540,19 @@ impl Render for OrbitApp {
                                         // In-flight retry / compaction state —
                                         // persistent while active, never a
                                         // transient status line.
-                                        .children(self.run_status_strip(cx))
-                                        // Access-guard approval — inline, above
-                                        // the queue and composer (no scrim modal).
-                                        .children(self.ask_panel(cx))
-                                        .children(self.inline_dialog(cx))
-                                        .children(self.approval_bar(cx))
-                                        // Queued follow-ups wait here (sticky above
-                                        // the composer) until the task finishes.
-                                        .children(self.queue_bar(cx))
                                         // Extension `setWidget` blocks placed
                                         // above the editor.
                                         .children(self.extension_widgets_above(cx))
+                                        // The run status, a question, an inline
+                                        // dialog, the approval bar and the queue
+                                        // ride on one tray layered onto the
+                                        // composer's top edge: its own surface,
+                                        // inset by the composer's corner and
+                                        // open at the bottom where it meets the
+                                        // composer, so it reads as a layer
+                                        // docked to the composer rather than a
+                                        // separate card or the same one.
+                                        .children(self.composer_tray(&theme, cx))
                                         // Composer and its context share one surface.
                                         // Picker popups remain anchored to their chips.
                                         .child(
@@ -5103,17 +5104,9 @@ impl OrbitApp {
             return Some(
                 div()
                     .w_full()
-                    .mb(DynamicSpacing::Base08.px(&theme))
                     .px(px(10.))
                     .py(px(7.))
-                    // A floating strip over the wallpaper, like the approval
-                    // bar below it: translucent, and frosted wherever the
-                    // renderer can blur.
-                    .floating_card_surface(
-                        &theme,
-                        theme.hairline(),
-                        theme.surface_elevated,
-                    )
+                    // A band on the composer's tray (`composer_tray`).
                     .flex()
                     .items_center()
                     .gap(DynamicSpacing::Base08.px(&theme))
@@ -5155,14 +5148,8 @@ impl OrbitApp {
             return Some(
                 div()
                     .w_full()
-                    .mb(DynamicSpacing::Base08.px(&theme))
                     .px(px(10.))
                     .py(px(7.))
-                    .floating_card_surface(
-                        &theme,
-                        theme.hairline(),
-                        theme.surface_elevated,
-                    )
                     .flex()
                     .items_center()
                     .gap(DynamicSpacing::Base08.px(&theme))
@@ -5209,15 +5196,7 @@ impl OrbitApp {
         let mut card = div()
             .id("ask-panel")
             .w_full()
-            .mb(DynamicSpacing::Base08.px(&theme))
-            // Sits in the composer column beside the approval bar and the run
-            // strip, so it takes the same glass: a pane over the wallpaper,
-            // not an opaque slab dropped on it.
-            .floating_card_surface(
-                &theme,
-                theme.accent.opacity(0.3),
-                theme.surface_elevated,
-            )
+            // A band on the composer's tray (`composer_tray`).
             .flex()
             .flex_col()
             .overflow_hidden()
@@ -5586,13 +5565,7 @@ impl OrbitApp {
             .id("approval-bar")
             .w_full()
             .h(px(BAR_H))
-            .mb(px(GAP))
             .px(DynamicSpacing::Base12.px(&theme))
-            .floating_card_surface(
-                &theme,
-                theme.accent.opacity(0.3),
-                theme.surface_elevated,
-            )
             .flex()
             .items_center()
             .gap(px(10.))
@@ -5669,6 +5642,57 @@ impl OrbitApp {
     ///
     /// Each row can be edited in place or promoted ahead of the rest of the
     /// queue (issue #79); one row at a time is open in an inline field.
+    /// The tray layered onto the composer's top edge: the strips that belong
+    /// to the next send (run status, question, inline dialog, approval,
+    /// queue), stacked as bands on one [`SurfaceExt::composer_tray`] surface
+    /// with quiet rules between them. `None` when no strip shows, so
+    /// the composer stands alone.
+    pub(super) fn composer_tray(&self, theme: &Theme, cx: &Context<Self>) -> Option<AnyElement> {
+        let strips: Vec<AnyElement> = [
+            self.run_status_strip(cx),
+            self.ask_panel(cx),
+            self.inline_dialog(cx),
+            self.approval_bar(cx),
+            self.queue_bar(cx),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if strips.is_empty() {
+            return None;
+        }
+        // Quiet rules between bands only: the tray's top edge closes the
+        // first, and the composer's own top border closes the last.
+        let count = strips.len();
+        let mut bands = Vec::with_capacity(count * 2);
+        for (ix, strip) in strips.into_iter().enumerate() {
+            bands.push(strip);
+            if ix + 1 < count {
+                bands.push(
+                    div()
+                        .flex_none()
+                        .h(crate::theme::tokens::BORDER_WIDTH)
+                        .bg(theme.hairline_subtle())
+                        .into_any_element(),
+                );
+            }
+        }
+        Some(
+            div()
+                .id("composer-tray")
+                .debug_selector(|| "composer-tray".to_string())
+                // Inset by the composer's corner, so the tray's square bottom
+                // corners land on the composer's straight top edge.
+                .mx(input::composer_radius(theme))
+                .composer_tray(theme)
+                .flex()
+                .flex_col()
+                .overflow_hidden()
+                .children(bands)
+                .into_any_element(),
+        )
+    }
+
     pub(super) fn queue_bar(&self, cx: &Context<Self>) -> Option<AnyElement> {
         if self.queue.is_empty() {
             return None;
@@ -5708,15 +5732,9 @@ impl OrbitApp {
                 .id("queue-bar")
                 .debug_selector(|| "queue-bar".to_string())
                 .w_full()
-                .mb(DynamicSpacing::Base08.px(&theme))
-                .floating_card_surface(
-                    &theme,
-                    theme.hairline(),
-                    theme.surface_elevated,
-                )
+                // A band on the composer's tray (`composer_tray`).
                 .flex()
                 .flex_col()
-                // Clip the rows' hairline separators to the rounded corners.
                 .overflow_hidden()
                 // The inline editor's own key context, so Enter saves the
                 // message instead of submitting the composer.
