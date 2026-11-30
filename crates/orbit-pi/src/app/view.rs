@@ -1,5 +1,5 @@
 use super::format::*;
-use super::session::{SESSION_DETAILS_GUTTER, SESSION_DETAILS_W};
+use super::session::SESSION_DETAILS_W;
 use super::sidebar::*;
 use super::*;
 use crate::ui::button::{Button, ButtonVariant};
@@ -131,13 +131,7 @@ pub(super) fn titlebar_controls_left(sidebar_visible: bool, sidebar_width: f32) 
 /// expanded terminal. `page` names the destination for the entrance's identity
 /// (`motion::arrive`) — two different pages must never share one animation
 /// clock, or the second would inherit the first's finished fade.
-fn feature_card(
-    theme: Theme,
-    body: AnyElement,
-    trailing_gutter: bool,
-    page: &'static str,
-) -> AnyElement {
-    let gutter = panel::gutter(&theme);
+fn feature_card(theme: Theme, body: AnyElement, page: &'static str) -> AnyElement {
     div()
         .flex_1()
         .min_h_0()
@@ -146,9 +140,8 @@ fn feature_card(
         // shrink and pushes the right dock past the window edge.
         .min_w_0()
         .w_full()
-        .pl(gutter)
-        .pb(gutter)
-        .when(trailing_gutter, |el| el.pr(gutter))
+        // Flat and flush, like the sidebar: no gutter and no corner; one
+        // hairline where the page meets the top bar.
         .child(
             // Over a full-window wallpaper the card is glass and the page
             // inside paints `page_canvas` (clear), so the frost shows; only
@@ -160,11 +153,7 @@ fn feature_card(
                 .overflow_hidden()
                 .page_card(
                     &theme,
-                    // The page ends one inner radius above the card's edge so
-                    // a scrolled buffer never paints through the bottom arcs.
-                    // The band takes the page's own canvas, rounded to the
-                    // card, so it reads as the page and not as a footer.
-                    //
+                    crate::ui::style::surface::PaneEdge::Top,
                     // The entrance fades the page *inside* a card that is
                     // already there: the canvas stays opaque, so nothing flashes
                     // the wallpaper through the swap.
@@ -174,9 +163,7 @@ fn feature_card(
                             .min_h_0()
                             .flex()
                             .flex_col()
-                            .rounded(crate::ui::style::surface::inspector_inner_radius(&theme))
                             .bg(theme.page_canvas())
-                            .pb(crate::ui::style::surface::card_corner_clearance(&theme))
                             .child(body),
                         page,
                         &theme,
@@ -555,15 +542,10 @@ impl Render for OrbitApp {
         };
         // ── session details (right dock) ── shares the slot with Review and
         // the Explorer; opening any one of them closes the others.
-        let details_visible = self.session_details_visible(cx);
         let details_width = self.session_details_width(cx);
         // ── Subagents (right dock) ── one entry per delegated child; it takes
         // the slot Review would, and borrows Review's width.
-        let subagents_visible = self.subagent_dock_visible(cx);
         let subagents_width = self.subagent_dock_width(cx);
-        // A dock is always the row's last card and keeps the window's right
-        // gutter itself; a page card beside it must not add a second one.
-        let dock_visible = explorer_visible || pane_visible || details_visible || subagents_visible;
         // The pane's ceiling is the window minus the sidebar and the Explorer;
         // Full width expands to it and collapses the chat column. The Explorer
         // is closed whenever the pane opens, so this is usually the sidebar's
@@ -1770,7 +1752,7 @@ impl Render for OrbitApp {
                                 } else {
                                     "page-worktrees"
                                 };
-                                feature_card(theme, body, !dock_visible, page)
+                                feature_card(theme, body, page)
                             } else if terminal_full {
                                 // The expanded shell owns the page the way Git
                                 // and Usage do: the chat is skipped and the
@@ -1778,7 +1760,6 @@ impl Render for OrbitApp {
                                 feature_card(
                                     theme,
                                     self.terminal_panel.clone().into_any_element(),
-                                    !dock_visible,
                                     "page-terminal",
                                 )
                             } else {
@@ -3115,7 +3096,7 @@ impl OrbitApp {
     /// plus the gutter beside the chat, or nothing while it is hidden.
     pub(super) fn session_details_width(&self, cx: &App) -> Pixels {
         if self.session_details_visible(cx) {
-            px(SESSION_DETAILS_GUTTER + SESSION_DETAILS_W)
+            px(SESSION_DETAILS_W)
         } else {
             px(0.)
         }
@@ -3179,7 +3160,7 @@ impl OrbitApp {
         let extent = match slot {
             RightDock::Explorer => self.project_panel.read(cx).width(),
             RightDock::Review => self.sidepane.read(cx).width(),
-            RightDock::Details => px(SESSION_DETAILS_GUTTER + SESSION_DETAILS_W),
+            RightDock::Details => px(SESSION_DETAILS_W),
             RightDock::Subagents => self.sidepane.read(cx).docked_width(),
             RightDock::None => px(0.),
         };

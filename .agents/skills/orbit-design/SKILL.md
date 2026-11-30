@@ -384,11 +384,21 @@ no glass on inputs or structural chrome. The renderer cost is one
 backdrop pass per visible card (the transcript is virtualized); measure frame
 time on device before widening it further.
 
-Pages and dock cards are glass over a **full-window** wallpaper (approved
-2026-11-18): frame a page or dock with `SurfaceExt::page_card`, paint the page
+Pages and docks are glass over a **full-window** wallpaper (approved
+2026-11-18). They are **flat panes** (2026-11-30): square, flush with the
+window's edges and with each other like the sidebar — no corner radius, no
+inset gutter — separated by one hairline on the side where a pane meets its
+neighbour (`PaneEdge::Top` for a page or the terminal strip, `PaneEdge::Leading`
+for a right dock). Frame a page or dock with `SurfaceExt::page_card`, paint the page
 root with `Theme::page_canvas`, raised surfaces inside it with
 `Theme::page_fill`, and give a sticky band over scrolling rows
-`page_sticky_frost`. Do not nest another blur inside a page beyond the shared
+`page_sticky_frost`. The frame sits on the main column, which has already
+tinted the picture, so under page glass it tops up to its contrast floor
+through `Theme::on_page_glass_fill` (the composer's rule) instead of painting a
+second full tint (2026-11-30). The docked terminal is a flat strip across the
+chat column, framed with `dock_card` and `PaneEdge::Top`, its shell plane clear
+under glass (`dock_glass` docked, `page_glass` expanded) and `code_bg`
+otherwise. Do not nest another blur inside a page beyond the shared
 `card_surface` boards. Settings groups and shared Usage boards use floating
 glass on a bare dark page, with `Theme::for_page` excluding hero-only wallpaper.
 They retain the wallpaper setting and opaque accessibility fallback. Keep the

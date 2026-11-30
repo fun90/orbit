@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Flat panels and lighter frosted glass.** The Explorer, Review, session
+  details, the terminal and the Git, Usage and Files pages are flat panels
+  again, flush with the window like the sidebar and divided by a thin line,
+  instead of rounded inset cards. The terminal now frosts like the panels
+  beside it instead of painting a solid block, pages and panels let the
+  wallpaper show through instead of stacking into near-solid blocks, and the
+  default Card opacity is lighter. Text stays readable: panels still darken
+  as far as your wallpaper needs.
+
 - **Runs in the background no longer slow down.** macOS used to put Orbit
   to sleep (App Nap) while it sat behind other apps, so a running agent
   answered late and its tools ran slower. Orbit now stays awake while any

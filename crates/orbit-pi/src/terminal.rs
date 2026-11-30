@@ -60,6 +60,7 @@ use crate::theme::{self, Theme};
 use crate::ui::button::IconButton;
 use crate::ui::prelude::{icon, nerd_font_family, refresh_glyph, TipExt};
 use crate::ui::resize::{resize_handle, ResizeAxis, ResizeLook};
+use crate::ui::style::surface::SurfaceExt;
 use crate::ui::tab::{tab_strip, Tab};
 
 /// Emulator grid bounds, clamped so a collapsing panel never asks the PTY for
@@ -1384,7 +1385,6 @@ impl Render for TerminalView {
         let theme = *theme::get(cx);
         let font = terminal_font(cx);
 
-        let background = Palette::from_theme(&theme).background;
         let focused = self.focus_handle.is_focused(window);
         // Mirrored for `poll`: an unfocused grid shows a static hollow cursor,
         // so there is no reason to spend a frame every 500 ms on it.
@@ -1403,7 +1403,9 @@ impl Render for TerminalView {
             .relative()
             .size_full()
             .overflow_hidden()
-            .bg(background)
+            // No fill of its own: the panel paints the shell's plane (clear
+            // under glass, the code background otherwise), so the grid never
+            // lays a second opaque slab over the frost.
             .cursor(CursorStyle::IBeam)
             // Breathing room so glyphs never touch the panel's borders; the
             // canvas (and therefore mouse mapping) is inset by exactly this.
@@ -2252,27 +2254,25 @@ impl Render for TerminalPanel {
         // the height it is given instead of its docked strip and drops the
         // splitter (there is nothing below it to resize against).
         let page = self.full_width;
-        let mut panel = div()
-            .id("terminal-panel")
-            .debug_selector(|| "terminal-panel".into())
-            .relative()
-            .w_full()
-            .bg(theme.code_bg)
+        // The shell's own plane. Under glass it is clear, so the frame's frost
+        // and tint show through the grid; cells with a colour of their own
+        // still paint it. Everywhere else it is the opaque code background.
+        let glass = if page {
+            theme.page_glass()
+        } else {
+            theme.dock_glass()
+        };
+        let canvas = if glass {
+            gpui::transparent_black()
+        } else {
+            theme.code_bg
+        };
+        let content = div()
+            .size_full()
             .flex()
             .flex_col()
             .min_h_0()
-            .on_mouse_down(MouseButton::Left, cx.listener(Self::on_panel_mouse_down));
-        panel = if page {
-            panel.flex_1().h_full()
-        } else {
-            panel
-                .flex_none()
-                .h(self.height)
-                .border_t_1()
-                .border_color(theme.hairline())
-        };
-        panel
-            .children((!page).then(|| self.splitter(theme)))
+            .bg(canvas)
             .child(self.header(theme, cx))
             .child(
                 div()
@@ -2286,6 +2286,45 @@ impl Render for TerminalPanel {
                     // layout or a paint.
                     .children(active)
                     .children(self.exited_overlay(theme, cx)),
+            );
+        let panel = div()
+            .id("terminal-panel")
+            .debug_selector(|| "terminal-panel".into())
+            .relative()
+            .w_full()
+            .flex()
+            .flex_col()
+            .min_h_0()
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::on_panel_mouse_down));
+        if page {
+            // Expanded, the page's `feature_card` is the frame.
+            return panel.flex_1().h_full().child(content).into_any_element();
+        }
+        // Docked, the shell is a flat strip across the bottom of the chat
+        // column, flush with its edges like the sidebar and the docks: one
+        // hairline on top where it meets the chat, the splitter along it, and
+        // the docks' frame (`dock_card`) frosting what is behind under glass.
+        panel
+            .flex_none()
+            .h(self.height)
+            .child(
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .bg(theme.code_bg)
+                    .overflow_hidden()
+                    .dock_card(
+                        &theme,
+                        crate::ui::style::surface::PaneEdge::Top,
+                        div()
+                            .size_full()
+                            .flex()
+                            .flex_col()
+                            .min_h_0()
+                            .child(self.splitter(theme))
+                            .child(content),
+                    ),
             )
             .into_any_element()
     }

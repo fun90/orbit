@@ -611,6 +611,17 @@ legacy app today:
 
 ### Implementation status (living)
 
+- **Lighter, consistent glass on flat panes.** Pages and docks (Explorer,
+  Review, session details, the docked terminal) are flat panes like the
+  sidebar: square, flush with the window and each other, one hairline where a
+  pane meets its neighbour (`SurfaceExt::page_card` / `dock_card` with a
+  `PaneEdge`), no corner radius and no inset gutter. The terminal strip frosts
+  like the docks (shell plane clear under glass) instead of painting an opaque
+  `code_bg` over the wallpaper, docked or expanded. Page and dock frames top up to their contrast floor over
+  the main column's tint (`on_page_glass_fill`) rather than stacking a second
+  full tint, and the default Card opacity is 60% (was 82%); text-bearing cards
+  still rise to their measured contrast floor over the actual picture.
+
 - **Background runs keep their pace.** While any session (on screen or
   parked) has a run in flight, `run_activity.rs` holds one `NSProcessInfo`
   user-initiated activity (idle system sleep still allowed), so macOS does not
