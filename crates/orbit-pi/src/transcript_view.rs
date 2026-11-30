@@ -87,6 +87,21 @@ fn frosted_transcript_fill(theme: Theme) -> Hsla {
     }
 }
 
+/// The reader's message bubble: the same inspector glass as the transcript's
+/// cards, tinted from `surface_elevated` so a sent message still reads as the
+/// reader's own raised plane. On a full-window wallpaper the chat column is
+/// already glass, so it adds only the frost and a light lift
+/// ([`Theme::on_page_glass_fill`]); elsewhere it is [`Theme::inspector_fill`]
+/// — the contrast-floored tint wherever dark palettes frost the bare
+/// workbench, the wallpaper's card tint over a picture, and the opaque
+/// `surface_elevated` where nothing frosts (light palettes, Reduce
+/// Transparency, Increase Contrast, no backdrop pass).
+fn user_bubble_fill(theme: Theme) -> Hsla {
+    theme
+        .on_page_glass_fill(theme.surface_elevated)
+        .unwrap_or_else(|| theme.inspector_fill(theme.surface_elevated))
+}
+
 /// The code well inside a transcript card (a tool call's arguments and
 /// output): [`Theme::on_page_glass_well`] on a full-window wallpaper, so an
 /// open tool card is the same glass as every other card, and the
@@ -3330,11 +3345,11 @@ fn user_message_bubble(body: &str, theme: Theme, column_width: Option<Pixels>) -
             },
         )
         .max_w(px(USER_BUBBLE_MAX_WIDTH))
-        // Over wallpaper glass the reader's bubble is frosted like the cards
-        // beside it: the contrast-floored tint over a blurred backdrop, so the
-        // picture reads as a material and never as sharp detail under their
-        // text. Without glass it keeps the palette's opaque surface.
-        .edgeless_card(&theme, theme.surface_elevated)
+        // The reader's bubble is inspector glass, frosted exactly where the
+        // cards beside it frost (see `user_bubble_fill`), and like them it
+        // draws no outline: its transparent 1px border only carries the blur
+        // request and keeps a frosted and an opaque bubble the same size.
+        .inspector_card(&theme, user_bubble_fill(theme))
         .text_color(theme.text_primary)
         .px(DynamicSpacing::Base12.px(&theme))
         .py(DynamicSpacing::Base08.px(&theme))
@@ -4179,7 +4194,7 @@ fn render_thinking_body(
         },
         &theme,
     );
-    let thought_icon: AnyElement = if live && !theme.reduce_motion() {
+    let thought_icon: AnyElement = if live && !theme.loops_paused() {
         div()
             .flex_none()
             .child(badge)
@@ -8380,7 +8395,7 @@ fn render_working_indicator(
     // The live label carries the sidebar's running-session shimmer — the same
     // accent band sweeping across the ink. Reduce-motion keeps the accent
     // signal without the perpetual sweep.
-    let label_el: AnyElement = if theme.reduce_motion() {
+    let label_el: AnyElement = if theme.loops_paused() {
         div()
             .min_w_0()
             .truncate()
@@ -10033,15 +10048,57 @@ thread_local! {
         RefCell::new(HashMap::new());
 }
 
+/// The parse caches' key: the text's full 64-bit hash.
+fn text_key(text: &str) -> u64 {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    std::hash::Hash::hash(text, &mut hasher);
+    std::hash::Hasher::finish(&hasher)
+}
+
+thread_local! {
+    /// The newest parse of each live (still streaming) prose block, one slot
+    /// per position in the transcript. A streaming reply has new text on
+    /// nearly every frame; keyed by content in [`BLOCK_PARSE_CACHE`], each of
+    /// those versions took an entry and the full cache was emptied every 64 of
+    /// them — about once a second — evicting every settled message on screen
+    /// with it. A slot replaces itself instead, so settled parses stay cached
+    /// and a live block reparses only on a frame whose text actually moved.
+    static LIVE_PARSE_SLOTS: RefCell<LiveParseSlots> = RefCell::new(HashMap::new());
+}
+
+/// One live slot per `(row, block namespace)`: the text's key and its parse.
+type LiveParseSlots = HashMap<(usize, u64), (u64, Rc<Vec<Block>>)>;
+
+/// Live slots kept at most. A run has a handful of live blocks; the cap only
+/// bounds slots left behind by rows that settled or were rebuilt.
+const LIVE_PARSE_SLOT_CAP: usize = 32;
+
+/// Parse a live prose block through its position's slot (see
+/// [`LIVE_PARSE_SLOTS`]).
+fn parse_blocks_live(slot: (usize, u64), text: &str) -> Rc<Vec<Block>> {
+    let key = text_key(text);
+    LIVE_PARSE_SLOTS.with(|slots| {
+        if let Some((slot_key, blocks)) = slots.borrow().get(&slot) {
+            if *slot_key == key {
+                return blocks.clone();
+            }
+        }
+        let blocks = Rc::new(parse_blocks(text));
+        let mut slots = slots.borrow_mut();
+        if slots.len() >= LIVE_PARSE_SLOT_CAP && !slots.contains_key(&slot) {
+            slots.clear();
+        }
+        slots.insert(slot, (key, blocks.clone()));
+        blocks
+    })
+}
+
 /// Parse markdown into blocks, memoized by content. The cache is small and
 /// cleared when full — a stale-entry miss costs one reparse, never a wrong
-/// render (keyed by the text's full 64-bit hash).
+/// render (keyed by the text's full 64-bit hash). Text that is still
+/// streaming goes through [`parse_blocks_live`] instead.
 fn parse_blocks_cached(text: &str) -> Rc<Vec<Block>> {
-    let key = {
-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        std::hash::Hash::hash(text, &mut hasher);
-        std::hash::Hasher::finish(&hasher)
-    };
+    let key = text_key(text);
     BLOCK_PARSE_CACHE.with(|cache| {
         if let Some(hit) = cache.borrow().get(&key) {
             return hit.clone();
@@ -10087,7 +10144,11 @@ fn render_prose(
     scroller: MessageScrollerState,
     table_breakout: Option<TableBreakout>,
 ) -> impl IntoElement + use<> {
-    let blocks = parse_blocks_cached(text);
+    let blocks = if settled {
+        parse_blocks_cached(text)
+    } else {
+        parse_blocks_live((ix, id_namespace), text)
+    };
     let gaps: Vec<f32> = blocks
         .iter()
         .enumerate()
@@ -11407,6 +11468,10 @@ fn render_table(
             .flex_none()
             .flex()
             .bg(theme.overlay)
+            // The header wash reaches the card's top edge: round it
+            // concentric with the card so its square corners never cut
+            // through the card's arc (gpui clips children to a rectangle).
+            .rounded_t(inspector_inner_radius(&theme))
             .children((0..columns).map(|col| {
                 make_cell(
                     header.get(col).map(String::as_str).unwrap_or_default(),
@@ -11440,14 +11505,12 @@ fn render_table(
                 })),
         );
     }
-    div()
+    let frame = div()
         .w(px(table_width + 2.))
         .max_w_full()
         .min_w_0()
-        .overflow_hidden()
-        .rounded(panel::RADIUS.px(&theme))
-        .border_1()
-        .border_color(theme.hairline())
+        .overflow_hidden();
+    table_surface(frame, theme)
         .child(
             div()
                 .id(ElementId::NamedInteger(
@@ -11463,6 +11526,26 @@ fn render_table(
         )
         .into_any_element()
 }
+
+/// The card a Markdown table sits on. Where the transcript's inspector glass
+/// frosts, it is that glass — the same tint as a tool or summary card
+/// ([`frosted_transcript_fill`]) over a blurred backdrop, with no outline —
+/// so a table reads as one material with the cards around it instead of a
+/// bare outline over the wallpaper. Where it does not (light palettes,
+/// Reduce Transparency, Increase Contrast, no backdrop pass) it stays the
+/// clear card with its hairline, as before.
+fn table_surface(el: gpui::Div, theme: Theme) -> gpui::Div {
+    if theme.on_page_glass_fill(theme.surface_secondary).is_some()
+        || theme.floating_glass_sigma().is_some()
+    {
+        el.inspector_card(&theme, frosted_transcript_fill(theme))
+    } else {
+        el.rounded(panel::RADIUS.px(&theme))
+            .border_1()
+            .border_color(theme.hairline())
+    }
+}
+
 /// Footer stamp for the changed-files summary: `Today 1:15 PM`,
 /// `Yesterday 6:07 PM`, then a short date (`Sep 6`) once past yesterday.
 fn summary_time_label(millis: i64) -> String {
@@ -11997,11 +12080,10 @@ mod tests {
         }
     }
 
-    /// The reader's bubble and the tool card's terminal plane are glass only
-    /// while wallpaper glass actually frosts behind them; every other case
-    /// keeps the opaque palette surface.
+    /// A table frosts exactly where the transcript's cards do, on their
+    /// tint and with no outline; elsewhere it keeps the clear hairline card.
     #[test]
-    fn bubble_and_terminal_plane_go_glass_only_with_active_glass() {
+    fn tables_frost_with_the_inspector_glass() {
         for base in [Theme::dark(), Theme::light()] {
             for (active, glass) in [(false, false), (false, true), (true, false), (true, true)] {
                 let theme = base.with_wallpaper(theme::SurfaceTreatment {
@@ -12010,20 +12092,50 @@ mod tests {
                     card_alpha: 0.8,
                     ..theme::SurfaceTreatment::OPAQUE
                 });
-                let frosted = active && glass;
-                let (bubble, code) = if frosted {
-                    (
-                        theme.card_fill(theme.surface_elevated),
-                        theme.card_fill(theme.code_bg),
-                    )
+                let mut card = table_surface(div(), theme);
+                let style = card.style();
+                if let Some(sigma) = theme.floating_glass_sigma() {
+                    assert_eq!(
+                        style.background,
+                        Some(frosted_transcript_fill(theme).into())
+                    );
+                    assert_eq!(style.border_color, Some(gpui::backdrop_blur_marker(sigma)));
                 } else {
-                    (theme.surface_elevated, theme.code_bg)
-                };
-                assert_eq!(theme.glass_fill(theme.code_bg), code);
+                    assert_eq!(style.background, None);
+                    assert_eq!(style.border_color, Some(theme.hairline()));
+                }
+            }
+        }
+    }
+
+    /// The reader's bubble is the same material as the cards around it: it
+    /// frosts wherever an inspector card frosts — dark palettes over the bare
+    /// workbench included, not only under wallpaper glass — draws no outline,
+    /// and falls back to the opaque `surface_elevated` everywhere else.
+    #[test]
+    fn user_bubble_frosts_wherever_the_cards_do() {
+        for base in [Theme::dark(), Theme::light()] {
+            for (active, glass) in [(false, false), (false, true), (true, false), (true, true)] {
+                let theme = base.with_wallpaper(theme::SurfaceTreatment {
+                    active,
+                    glass,
+                    card_alpha: 0.8,
+                    ..theme::SurfaceTreatment::OPAQUE
+                });
+                let fill = user_bubble_fill(theme);
                 let mut row = user_message_bubble("hi", theme, None);
-                assert_eq!(row.style().background, Some(bubble.into()));
-                if frosted {
-                    assert!(bubble.a < 1.0, "the bubble lets the frost through");
+                let style = row.style();
+                assert_eq!(style.background, Some(fill.into()));
+                assert_ne!(style.border_color, Some(theme.hairline()), "no outline");
+                match theme.floating_glass_sigma() {
+                    Some(sigma) => {
+                        assert_eq!(style.border_color, Some(gpui::backdrop_blur_marker(sigma)));
+                        assert!(fill.a < 1.0, "the bubble lets the frost through");
+                    }
+                    None => {
+                        assert_eq!(style.border_color, Some(gpui::transparent_black()));
+                        assert_eq!(fill, theme.surface_elevated, "opaque where nothing frosts");
+                    }
                 }
             }
         }
@@ -14282,6 +14394,25 @@ mod tests {
         ));
         // A settled row is never live.
         assert!(!activity_group_is_live(false, 1, &[work("reasoning")]));
+    }
+
+    #[test]
+    fn a_streaming_block_keeps_settled_parses_cached() {
+        let settled = parse_blocks_cached("# Settled\n\nkept\n");
+        // Far more live versions than the content cache holds.
+        let mut text = String::from("Streaming");
+        for _ in 0..200 {
+            text.push_str(" more");
+            parse_blocks_live((7, 4096), &text);
+        }
+        assert!(
+            Rc::ptr_eq(&settled, &parse_blocks_cached("# Settled\n\nkept\n")),
+            "live versions must not evict a settled parse"
+        );
+        // An unchanged live frame reuses its slot instead of reparsing.
+        let first = parse_blocks_live((7, 4096), &text);
+        assert!(Rc::ptr_eq(&first, &parse_blocks_live((7, 4096), &text)));
+        assert_eq!(LIVE_PARSE_SLOTS.with(|slots| slots.borrow().len()), 1);
     }
 
     #[test]

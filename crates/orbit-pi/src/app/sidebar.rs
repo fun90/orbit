@@ -2465,7 +2465,7 @@ fn session_title(id: usize, title: SharedString, theme: Theme, running: bool) ->
     }
     // Reduce-motion: keep the running signal (accent title) without the
     // perpetual sweep.
-    if theme.reduce_motion() {
+    if theme.loops_paused() {
         return div()
             .flex_1()
             .min_w_0()

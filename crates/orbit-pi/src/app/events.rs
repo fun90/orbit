@@ -4,6 +4,19 @@ use crate::app::sidebar::{clear_review_mark, should_mark_review};
 use crate::toast::ToastKind;
 
 /// One tick's worth of results from draining a background session.
+/// Behind another app, a repaint that only advances live clocks (the
+/// "Working for…" timer, a parked run's sidebar row) goes out at most this
+/// often. Those clocks count whole seconds, and the loops that would otherwise
+/// want every frame hold still while the window is not frontmost
+/// (`theme::loops_paused`), so nothing on screen moves faster than this.
+pub(super) const LIVE_CLOCK_INTERVAL: Duration = Duration::from_secs(1);
+
+/// Whether a repaint that only advances live clocks is due at `now`, given
+/// when the last one went out. Frontmost, every beat repaints as before.
+fn live_clock_repaint_due(frontmost: bool, last: Option<Instant>, now: Instant) -> bool {
+    frontmost || last.is_none_or(|at| now.duration_since(at) >= LIVE_CLOCK_INTERVAL)
+}
+
 struct ParkedDrain {
     /// An event changed the parked state — repaint.
     changed: bool,
@@ -19,6 +32,9 @@ impl OrbitApp {
     /// run is in flight so the caller can repaint faster while tokens stream.
     pub(crate) fn tick(&mut self, cx: &mut Context<Self>) -> bool {
         let active = self.tick_once(cx);
+        // Any live run — on screen or parked — keeps macOS from napping the
+        // app and its pi processes; the last one settling lets it nap again.
+        self.run_activity.set_live(active || self.background_busy);
         // A quit asked for while pi was forking waits for the reply that moves
         // this process onto the branch. Checked after the drain (not inside
         // it) so the reply from this tick is applied first, and on ticks with
@@ -200,7 +216,7 @@ impl OrbitApp {
             let Some(client) = self.client.as_ref() else {
                 return self.is_active();
             };
-            client.drain_events()
+            transcript::coalesce_tool_updates(client.drain_events())
         };
         // The bridge writes snapshots into the session file, not the event
         // stream; poll for new entries on a slow clock independent of events.
@@ -211,8 +227,11 @@ impl OrbitApp {
             cx.notify();
         }
         if events.is_empty() {
-            // Keep the live "Working for…" clock moving while a turn is open.
-            if self.busy || self.transcript.is_streaming() || copy_pending {
+            // Keep the live "Working for…" clock moving while a turn is open
+            // (once a second behind another app).
+            if (self.busy || self.transcript.is_streaming() || copy_pending)
+                && self.take_live_clock_repaint()
+            {
                 cx.notify();
             }
             return self.is_active();
@@ -650,6 +669,7 @@ impl OrbitApp {
     /// parked session resumes the live stream exactly where it left off.
     pub(super) fn tick_background(&mut self, cx: &mut Context<Self>) {
         if self.lives.is_empty() && self.pending_parks.is_empty() {
+            self.background_busy = false;
             return;
         }
         let mut changed = false;
@@ -717,12 +737,35 @@ impl OrbitApp {
             self.notify_turn_finished(Some(&path), title.as_deref(), summary.as_ref(), cx);
             changed = true;
         }
-        if changed || any_busy {
+        self.background_busy = any_busy;
+        if changed || (any_busy && self.take_live_clock_repaint()) {
             // Repaint while a background run is live (sidebar loader phase,
             // park-state changes) even though the visible transcript's
             // active client produced no events this tick.
             cx.notify();
         }
+    }
+
+    /// Whether this beat's clock-only repaint should go out, recording it when
+    /// it does (see [`LIVE_CLOCK_INTERVAL`]).
+    fn take_live_clock_repaint(&mut self) -> bool {
+        let now = Instant::now();
+        if !live_clock_repaint_due(self.window_active, self.live_clock_painted_at, now) {
+            return false;
+        }
+        self.live_clock_painted_at = Some(now);
+        true
+    }
+
+    /// Whether the main window is frontmost (the heartbeat's cadence input).
+    pub(crate) fn window_frontmost(&self) -> bool {
+        self.window_active
+    }
+
+    /// Whether a parked session had a run in flight on the last heartbeat
+    /// (the heartbeat's cadence input, beside the on-screen run).
+    pub(crate) fn background_run_live(&self) -> bool {
+        self.background_busy
     }
 
     /// Drain one parked session's buffered events into its transcript and
@@ -739,7 +782,7 @@ impl OrbitApp {
     ) -> ParkedDrain {
         let mut changed = false;
         let mut rekey = None;
-        for event in parked.client.drain_events() {
+        for event in transcript::coalesce_tool_updates(parked.client.drain_events()) {
             let own_prompt = matches!(&event, Event::Response { id, command, .. }
                 if command == "prompt" && parked.execution.prompt_id.as_deref() == Some(id));
             parked.execution.apply_event(&event);
@@ -1849,6 +1892,50 @@ impl OrbitApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Frontmost, every beat repaints the live clocks; behind another app they
+    /// repaint once per interval, starting with the first beat.
+    #[test]
+    fn live_clocks_repaint_every_beat_in_front_and_once_a_second_behind() {
+        let start = Instant::now();
+        let beat = Duration::from_millis(90);
+        assert!(live_clock_repaint_due(true, Some(start), start + beat));
+        assert!(live_clock_repaint_due(false, None, start));
+        assert!(!live_clock_repaint_due(false, Some(start), start + beat));
+        assert!(!live_clock_repaint_due(
+            false,
+            Some(start),
+            start + LIVE_CLOCK_INTERVAL - beat
+        ));
+        assert!(live_clock_repaint_due(
+            false,
+            Some(start),
+            start + LIVE_CLOCK_INTERVAL
+        ));
+    }
+
+    /// A live run keeps the app from napping; the heartbeat after it settles
+    /// lets it nap again. With no parked sessions the background half is
+    /// idle, so the on-screen run alone decides.
+    #[gpui::test]
+    fn a_heartbeat_holds_the_run_activity_only_while_a_run_is_live(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        cx.update(|cx| {
+            cx.set_global(crate::theme::Theme::for_id(crate::theme::ThemeId::Orbit));
+            let app = cx.new(OrbitApp::new);
+            app.update(cx, |app, cx| {
+                app.client = None;
+                app.busy = true;
+                app.tick(cx);
+                assert!(app.run_activity.is_live(), "a live run holds the activity");
+                app.busy = false;
+                app.tick(cx);
+                assert!(!app.run_activity.is_live(), "a settled run releases it");
+                assert!(!app.background_busy);
+            });
+        });
+    }
 
     /// The review mark is only spent when the chat column is genuinely in front
     /// of the user. Every surface that replaces the chat area has to count as

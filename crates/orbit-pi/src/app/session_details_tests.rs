@@ -88,7 +88,7 @@ fn the_panel_takes_its_width_from_the_main_area(cx: &mut gpui::TestAppContext) {
     let before = cx.update(|window, cx| app.read(cx).main_area_width(window, cx));
     cx.update(|_, cx| app.update(cx, |app, cx| app.open_session_details(cx)));
     let during = cx.update(|window, cx| app.read(cx).main_area_width(window, cx));
-    let dock = px(super::session::SESSION_DETAILS_GUTTER + super::session::SESSION_DETAILS_W);
+    let dock = px(super::session::SESSION_DETAILS_W);
     assert_eq!(
         during,
         (before - dock).max(px(0.)),
@@ -189,7 +189,7 @@ fn the_panel_draws_on_the_right_edge(cx: &mut gpui::TestAppContext) {
         .debug_bounds("session-details-panel")
         .expect("the details panel is on screen");
 
-    let dock = px(super::session::SESSION_DETAILS_GUTTER + super::session::SESSION_DETAILS_W);
+    let dock = px(super::session::SESSION_DETAILS_W);
     assert_eq!(bounds.size.width, dock, "card plus gutter: {bounds:?}");
     assert!(
         (bounds.origin.x + bounds.size.width - viewport.width).abs() < px(1.),

@@ -206,14 +206,27 @@ gpui spacing utility left; only bespoke geometry remains (avatar / dot / toggle 
 panel and modal widths). The Usage page and its `chart` / `heatmap` / `table` / `filters` /
 `tooltip` / `sparkline` modules are likewise on the token scales for spacing, type, and radius;
 only their chart / table geometry is bespoke. The page itself is one continuous read — Daily
-activity (the trailing-year calendar), Summary, Usage over time, Breakdown, Records — with each
+activity (the trailing-year calendar), Summary, Usage over time, Model spotlight, Breakdown, Records — with each
 section's selector inside its card rather than a page-level Simple | Details switch. The
 Summary board is a row of KPI cards with a 40px line each (the bklit KPI-sparkline recipe):
 the four figures read the range at rest, and pointing at any line points the whole row at that
 bucket — figure, date, change, and secondary line — with the line drawn in on first paint,
-morphed when the range changes, and highlighted (no hover animation) where the pointer reads. The Breakdown section's four tabs share one legend row (the bklit
-legend with progress bars): a brand tile from the picker's own marks, the name and scope, the
-figure and share, and a share track; the table under it leads each name with the same mark. Every single-line input box in the app routes through
+morphed when the range changes, and highlighted (no hover animation) where the pointer reads. Usage over time draws **Bars** (the
+default) or **Area** (`ChartStyle`, persisted as `chart_style` in `~/.orbit-pi/usage.json`): bars
+use neutral ink for totals, a highlighted slice is drawn from
+the same baseline inside the total's quiet-ink bars, and the previous window stays a dashed line.
+The **Model spotlight** card (`aggregate::model_spotlight`, one pass over the requests) reads the
+range's top model — or one picked from its "Also used" links, kept for the session only — as a
+large token figure with sessions and cost (requests when the model has no price table), the
+provider and the first-ever request date, and a bar strip of its tokens per bucket: faint
+tracks, model-colored bars, one lit bar (the hovered bucket, else the peak) with its figure, and only
+the first and last dates on the axis. The Breakdown section's four tabs share one ranked tile
+grid (`rank_tile` / `rank_grid`, four columns on a wide page, two on a narrow one, cut by the
+board's hairlines): rank, a brand tile from the picker's own marks, the name, the figure large
+with its unit and share, the scope line, a thin share track, and — for models, providers and
+workspaces when the range has a window before — the change against it
+(`aggregate::previous_shares` + `row_change`), or a quiet **New** tag when the row had no usage
+then; the table under it leads each name with the same mark. Every single-line input box in the app routes through
 `input_field_frame` (or the `input::*` metrics directly, in the extension dialog) — the main
 composer, the file editor, and the inline tree rename are the deliberate exceptions, and each is
 its own component rather than an `InputField`. Every search box in the app shares one look — the
@@ -228,7 +241,7 @@ dialogs — every on-scale `p/px/py/pl/pr/pt/pb/m*/gap(px(N))` site in the app n
 `DynamicSpacing`. What stays px on purpose: 1–2px optical nudges (dot / badge insets), the
 legacy 6–10px rhythm values with no token equivalent (10/14/18/22 — folded into the scale or
 retired by design, pending), and bespoke geometry (widths, heights, icon and dot sizes).
-The palette set is thirteen, in one design system (D15): seven dark and six light. The blue
+The palette set is fourteen, in one design system (D15): eight dark and six light. The blue
 design holds **Orbit Azure** / **Orbit Azure Light** and is the appearance default, while
 **Orbit** / **Orbit Light** carry the original ember identity, and **Operational** /
 **Operational Light** sit in the same Dark and Light galleries as every other palette. Primary
@@ -597,7 +610,7 @@ legacy app today:
 3. Model catalog from pi's own list; thinking levels per model
 4. Tool activity (bash, edit, todo, plan, search, mcp, thinking, question) + approval dialogs
 5. Git diff panel + file-change blocks
-6. Workbench pages — usage (activity calendar + KPI board + trend chart + breakdowns +
+6. Workbench pages — usage (activity calendar + KPI board + bar/area trend chart + model spotlight + ranked breakdowns +
    record tables), skills, plugins, models, providers
    (CRUD + OAuth/quota), settings; Explorer + Files editor, integrated terminal, Git/GitHub,
    and the in-app signed updater (offer → download with progress → restart) with
@@ -610,6 +623,50 @@ legacy app today:
     as keyboard/mouse surfaces (⌘P palette, shortcuts), not only through menus.
 
 ### Implementation status (living)
+
+- **A tray layered onto the composer.** The run-status, question,
+  inline-dialog, approval and queue strips ride on one tray (`composer-tray`,
+  `SurfaceExt::composer_tray`) that rests on the composer's top edge: its own
+  raised surface, rounded at the top, open at the bottom, inset by the
+  composer's corner, with quiet rules between the strips. It replaces the
+  separate floating cards stacked above the composer.
+
+- **Lighter, consistent glass on flat panes.** Pages and docks (Explorer,
+  Review, session details, the docked terminal) are flat panes like the
+  sidebar: square, flush with the window and each other, one hairline where a
+  pane meets its neighbour (`SurfaceExt::page_card` / `dock_card` with a
+  `PaneEdge`), no corner radius and no inset gutter. The terminal strip frosts
+  like the docks (shell plane clear under glass) instead of painting an opaque
+  `code_bg` over the wallpaper, docked or expanded. Page and dock frames top up to their contrast floor over
+  the main column's tint (`on_page_glass_fill`) rather than stacking a second
+  full tint, and the default Card opacity is 60% (was 82%); text-bearing cards
+  still rise to their measured contrast floor over the actual picture.
+
+- **Background runs keep their pace.** While any session (on screen or
+  parked) has a run in flight, `run_activity.rs` holds one `NSProcessInfo`
+  user-initiated activity (idle system sleep still allowed), so macOS does not
+  App Nap Orbit — and the pi processes it spawned — behind other windows; the
+  last run settling ends it. Behind another app the heartbeat drains at its
+  90 ms rest instead of the 16 ms streaming beat (`main_window::heartbeat_delay`),
+  clock-only repaints (the "Working for…" timer, parked rows) go out once a
+  second (`events::LIVE_CLOCK_INTERVAL`), and live-state loops hold their
+  static indicator (`theme::loops_paused`: Reduce Motion or a window that is
+  not frontmost), so a visible-but-unfocused window stops redrawing at the
+  display rate. No event is dropped: the RPC channel is unbounded. With no run
+  anywhere and the window in the background the beat rests at 250 ms
+  (`BACKGROUND_IDLE_BEAT`) instead of waking 11 times a second.
+
+- **Streaming and launch stay off the slow paths.** A live prose block parses
+  through its own per-position slot (`transcript_view::parse_blocks_live`)
+  instead of the content-keyed block cache, which a streaming reply used to
+  fill and empty about once a second, evicting every settled message's parse.
+  A heartbeat's drain keeps only the newest `tool_execution_update` per tool
+  call (`transcript::coalesce_tool_updates`): the transcript replaces a tool's
+  output on each update and nothing paints mid-drain, so the dropped ones were
+  never visible. The local branch picker reads its branches off the UI thread
+  (the chip shows its pending state), and launch only locates pi, Node.js and
+  git (`onboarding::locate_dependencies`); their `--version` probes, `pi`'s a
+  Node boot, fill in off-thread (`load_dependency_versions`).
 
 - **Local file actions in the transcript (#199).** Right-click a path in a
   local session's main transcript for **Open**, **Reveal in File Manager**,
@@ -1157,11 +1214,24 @@ tags are `Badge`s on a card-tinted face, the extension dialog's input is a
 `TextField`, the open Settings section reads `selected_wash`, and the top-bar
 chips' gradient stops are `Theme::header_chip_fill` / `header_chip_lift`.
 
+Usage models share categorical colors across breakdown tracks, table swatches,
+spotlight bars/readouts and highlighted-model timelines/legends. Provider brand
+marks and labels stay faithful/neutral; totals and previous periods stay neutral,
+and provider/workspace/tool breakdowns keep the app accent. `model_color_slots`
+assigns ordinals from the full catalog sorted by provider id + raw model id, not
+scan order or usage rank, so sorting, searching, filtering and date changes do not
+recolor a model. Rescans of the same catalog retain assignments; adding/removing
+identities can shift later slots. `Theme::data_color` resolves twelve vivid,
+saturated slots at paint time (then repeats); adjacent slots step around a curated
+categorical wheel, with brighter dark-theme and darker light-theme variants,
+independent of the UI accent. No persistence, dependencies or stacked-chart redesign. Palette contrast
+and assignment regression tests cover the contract.
+
 Appearance's interface-font picker includes bundled Onest in Regular, Medium,
 SemiBold, and Bold weights; it works offline without an OS font installation.
 The default interface face and saved font preferences remain unchanged.
 
-Done: streaming transcript + virtualization; markdown + highlighting; composer with steering, follow-ups, cancel, autocomplete, attachments; extension dialogs; diff/Review + Git page (outside a repository it says so and offers **Initialize Git repository**, a plain `git init` that keeps the user's `init.defaultBranch`) + GitHub issues/PRs (where `gh` is available) + **Publish to GitHub** for a repository with no remote (`gh repo create --source . --remote origin`, private by default; the `RemoteMissing` failure offers it while no remote exists) and a push before **New pull request** when the branch is unpublished or ahead; a tab-bar repository summary (name, visibility, star count that stars/unstars) and a branch-row pull-request chip (state, checks, review; **Create PR** when none), both read through `gh` and throttled to once a minute per branch; PR quick actions (ready ↔ draft, auto-merge, update branch) and, on failing checks, **Re-run failed** plus **Fix with agent** (a task seeded with the failed Actions jobs' log tails, only while the PR's branch is checked out); and the clone dialog's "Your repositories" list (`gh repo list`); an **Agent ▾** dropdown on issues (work on issue via `gh issue develop` with `branch.<b>.orbitIssue` feeding the PR's `Closes #n`, or fix on the current branch) and pull requests (review, summarize, address unresolved review threads read through `gh api graphql`, every page of 100 followed by cursor); **For me** list filters on `gh`'s `@me` flags, **Assign me** and **Request review…**; a pull request's inline per-file diff (`gh pr diff`, capped at 600 lines a file, cached per number *and* head commit so a push re-reads it, Git-quoted paths decoded) with line comments through `gh api`; an **Actions** tab (`gh run list`, re-run failed, cancel; no polling); **Create release…** (`gh release create --generate-notes --target <pushed HEAD SHA>`; refused until a remote branch contains HEAD); **Fork and push** on a `NoPushAccess` failure; **Copy GitHub link** in History and the Files viewer; and review requests counted on the sidebar Git button; sessions (list/switch/new/delete/clone/cross-workspace, plus **rewind** — pi's `fork` at an earlier user message, which branches the conversation into a new session file, keeps the old one in the sidebar, and hands the forked-from prompt back to the composer) over an Orbit-owned project list (only folders the user added; removing one never touches pi) whose groups sort by activity, added date, name, or session count — or, from the view menu, one list under local-calendar day sections (**By date**: Pinned, Today, Yesterday, This week, This month, Older; `build_date_sidebar_rows`), with a **warm process pool** so re-opening a recent session is a resume, not a Node spawn; Git worktrees as first-class workspaces (`worktree.rs` + the Worktrees page: discovery, create from a new/existing branch, open/rename/move/lock/remove/prune/repair, configurable `.wt` root, optional async setup script with `ORBIT_ROOT_PATH`/`ORBIT_WORKTREE_PATH`, sessions rooted in and restored to the worktree — D14) plus **Work in** on the status bar in a repository and on the new-task page — in a session it lists only where the task runs (the current checkout, or its worktree); on the new-task page it lists the current checkout (and the active linked worktree, checked), **New worktree** (the Worktrees page's quick-create dialog), **Existing worktrees ›** — a flyout beside the picker with a search field over every linked worktree (branch over path; ↑/↓/Enter, Escape back; → opens it) — and every enabled remote host (`remote_hosts.rs`; hosts are read once when the picker opens, and picking one runs the same guarded launch as the new-task picker) — while the new-task page's folder selector answers only *which folder* (recent folders — the current one, then session folders newest-first, then sidebar projects, existing folders only, linked worktrees left to Work in — plus **Choose folder…**), so the two pickers never offer the same row; Work in also carries **Add this project to a server…** under the hosts, and host rows carry the **Experimental** tag; a worktree is marked with `icons/worktree.svg` (folder + branch), never the branch glyph — while the remaining worktree verbs (rename, move, lock, remove) and worktree creation (from a new or existing branch, including a remote ref checked out as a local tracking branch via `create_tracking_branch`, because `git worktree add <path> origin/feat` leaves a detached HEAD), opening a worktree folder with `git worktree repair`, and repository cloning all live on the Worktrees page (the Windows job-object clone-cancellation path is covered on the Windows CI leg; manual GUI verification remains); Explorer project panel (its own top-bar button; a two-line workspace header with New File / New Folder and a "…" menu for Refresh, Collapse All Folders and hidden files; an inset filter field; indent guides) + editable Files surface; a **session-details panel** in the right dock (the top bar's `ⓘ` chip toggles it: an inspector of Session / Environment / Model / Context / Activity / Usage / Changes / Details sections, every value read from live state — the branch watcher, `get_session_stats` context usage and session token/cost totals, the transcript's own prompt / reply / tool-call counts (`Transcript::activity_counts`), the working-tree counts — and none shown before it is known (no cache rows when nothing was cached, no Cost row without a cost table); rows take a minimum height that grows with the UI font, and the session id and file wrap in full in the code face instead of truncating; it takes the dock one at a time with Review and the Explorer, and no outside click dismisses it); integrated terminal (⌘J, with a full-width expand that opens it as a page with its own top-bar Back and title); usage, skills, plugins, models, providers, settings pages; transcript find; image lightbox; theming (dark/light/system with picture cards; thirteen palettes in one design system, chosen from Dark and Light thumbnail galleries; accent swatches; a Background board with an empty state, segmented placement and a separate Image adjustments board) + reduce-motion; localization (ten locales + System, D9); in-app signed updater + Version History (D17); notifications; open-in-editor; signed/notarizable macOS packaging + best-effort Windows/Linux bundles (D5); CI; access modes (a guard, not a sandbox), workflow modes (Plan/Build/Ask per D8), and the auto-title / quota extension bridges (D10); Zed design tokens (D11) with context menus, the tooltip, the extension dialog, the floating modal cards (provider usage / API-key / editor, update dialog, custom UI), the sidebar session / workspace rows, the transcript's message / card chrome, the settings section / group / row chrome, UI type on `TextSize` across every surface, corner radii on `Radius`, and one-shot UI motion on `Motion` roles migrated onto them.
+Done: streaming transcript + virtualization; markdown + highlighting; composer with steering, follow-ups, cancel, autocomplete, attachments; extension dialogs; diff/Review + Git page (outside a repository it says so and offers **Initialize Git repository**, a plain `git init` that keeps the user's `init.defaultBranch`) + GitHub issues/PRs (where `gh` is available) + **Publish to GitHub** for a repository with no remote (`gh repo create --source . --remote origin`, private by default; the `RemoteMissing` failure offers it while no remote exists) and a push before **New pull request** when the branch is unpublished or ahead; a tab-bar repository summary (name, visibility, star count that stars/unstars) and a branch-row pull-request chip (state, checks, review; **Create PR** when none), both read through `gh` and throttled to once a minute per branch; PR quick actions (ready ↔ draft, auto-merge, update branch) and, on failing checks, **Re-run failed** plus **Fix with agent** (a task seeded with the failed Actions jobs' log tails, only while the PR's branch is checked out); and the clone dialog's "Your repositories" list (`gh repo list`); an **Agent ▾** dropdown on issues (work on issue via `gh issue develop` with `branch.<b>.orbitIssue` feeding the PR's `Closes #n`, or fix on the current branch) and pull requests (review, summarize, address unresolved review threads read through `gh api graphql`, every page of 100 followed by cursor); **For me** list filters on `gh`'s `@me` flags, **Assign me** and **Request review…**; a pull request's inline per-file diff (`gh pr diff`, capped at 600 lines a file, cached per number *and* head commit so a push re-reads it, Git-quoted paths decoded) with line comments through `gh api`; an **Actions** tab (`gh run list`, re-run failed, cancel; no polling); **Create release…** (`gh release create --generate-notes --target <pushed HEAD SHA>`; refused until a remote branch contains HEAD); **Fork and push** on a `NoPushAccess` failure; **Copy GitHub link** in History and the Files viewer; and review requests counted on the sidebar Git button; sessions (list/switch/new/delete/clone/cross-workspace, plus **rewind** — pi's `fork` at an earlier user message, which branches the conversation into a new session file, keeps the old one in the sidebar, and hands the forked-from prompt back to the composer) over an Orbit-owned project list (only folders the user added; removing one never touches pi) whose groups sort by activity, added date, name, or session count — or, from the view menu, one list under local-calendar day sections (**By date**: Pinned, Today, Yesterday, This week, This month, Older; `build_date_sidebar_rows`), with a **warm process pool** so re-opening a recent session is a resume, not a Node spawn; Git worktrees as first-class workspaces (`worktree.rs` + the Worktrees page: discovery, create from a new/existing branch, open/rename/move/lock/remove/prune/repair, configurable `.wt` root, optional async setup script with `ORBIT_ROOT_PATH`/`ORBIT_WORKTREE_PATH`, sessions rooted in and restored to the worktree — D14) plus **Work in** on the status bar in a repository and on the new-task page — in a session it lists only where the task runs (the current checkout, or its worktree); on the new-task page it lists the current checkout (and the active linked worktree, checked), **New worktree** (the Worktrees page's quick-create dialog), **Existing worktrees ›** — a flyout beside the picker with a search field over every linked worktree (branch over path; ↑/↓/Enter, Escape back; → opens it) — and every enabled remote host (`remote_hosts.rs`; hosts are read once when the picker opens, and picking one runs the same guarded launch as the new-task picker) — while the new-task page's folder selector answers only *which folder* (recent folders — the current one, then session folders newest-first, then sidebar projects, existing folders only, linked worktrees left to Work in — plus **Choose folder…**), so the two pickers never offer the same row; Work in also carries **Add this project to a server…** under the hosts, and host rows carry the **Experimental** tag; a worktree is marked with `icons/worktree.svg` (folder + branch), never the branch glyph — while the remaining worktree verbs (rename, move, lock, remove) and worktree creation (from a new or existing branch, including a remote ref checked out as a local tracking branch via `create_tracking_branch`, because `git worktree add <path> origin/feat` leaves a detached HEAD), opening a worktree folder with `git worktree repair`, and repository cloning all live on the Worktrees page (the Windows job-object clone-cancellation path is covered on the Windows CI leg; manual GUI verification remains); Explorer project panel (its own top-bar button; a two-line workspace header with New File / New Folder and a "…" menu for Refresh, Collapse All Folders and hidden files; an inset filter field; indent guides) + editable Files surface; a **session-details panel** in the right dock (the top bar's `ⓘ` chip toggles it: an inspector of Session / Environment / Model / Context / Activity / Usage / Changes / Details sections, every value read from live state — the branch watcher, `get_session_stats` context usage and session token/cost totals, the transcript's own prompt / reply / tool-call counts (`Transcript::activity_counts`), the working-tree counts — and none shown before it is known (no cache rows when nothing was cached, no Cost row without a cost table); rows take a minimum height that grows with the UI font, and the session id and file wrap in full in the code face instead of truncating; it takes the dock one at a time with Review and the Explorer, and no outside click dismisses it); integrated terminal (⌘J, with a full-width expand that opens it as a page with its own top-bar Back and title); usage, skills, plugins, models, providers, settings pages; transcript find; image lightbox; theming (dark/light/system with picture cards; fourteen palettes in one design system (Orbit Carbon the neutral dark one), chosen from Dark and Light thumbnail galleries; accent swatches; a Background board with an empty state, segmented placement and a separate Image adjustments board) + reduce-motion; localization (ten locales + System, D9); in-app signed updater + Version History (D17); notifications; open-in-editor; signed/notarizable macOS packaging + best-effort Windows/Linux bundles (D5); CI; access modes (a guard, not a sandbox), workflow modes (Plan/Build/Ask per D8), and the auto-title / quota extension bridges (D10); Zed design tokens (D11) with context menus, the tooltip, the extension dialog, the floating modal cards (provider usage / API-key / editor, update dialog, custom UI), the sidebar session / workspace rows, the transcript's message / card chrome, the settings section / group / row chrome, UI type on `TextSize` across every surface, corner radii on `Radius`, and one-shot UI motion on `Motion` roles migrated onto them.
 
 Finder file URLs and Windows CF_HDROP lists take precedence over clipboard preview images: pasted image files enter the image queue, and other files enter the existing file-reference queue. On Linux, file URI lists exposed as clipboard text use the same queue; GPUI cannot currently read file-only clipboard offers. Plain path text stays text.
 

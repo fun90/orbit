@@ -63,7 +63,7 @@ anyhow = { workspace = true }
 # artifact carries, against the key embedded by `build.rs`. The same key
 # verifies the appcast signature on every platform, so the three update
 # paths cannot drift apart.
-ed25519-dalek = "2"
+ed25519-dalek = "3"
 # Local-time formatting for response-footer timestamps
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # base64 payloads for prompt image attachments
@@ -150,6 +150,7 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
     "NSError",
     "NSFileManager",
     "NSLocale",
+    "NSProcessInfo",
     "NSString",
     "NSURL",
 ] }

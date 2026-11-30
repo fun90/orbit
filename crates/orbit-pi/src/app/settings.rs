@@ -8004,11 +8004,16 @@ impl OrbitApp {
         // popup lives inside a 0×0 anchor div, so the available height is 0 and
         // the list collapses to nothing. Give it an explicit height computed
         // from the row count instead (one picker entry per row plus the
-        // list's vertical padding, capped at the old 220 px max) — a real
-        // viewport. Rows and height share `row_h`, so they cannot drift.
+        // list's vertical padding, capped at `SELECT_MAX_VISIBLE_ROWS`) — a
+        // real viewport. Rows and height share `row_h`, so they cannot drift.
+        // The cap counts rows rather than pixels so the whole dark palette
+        // catalog shows without scrolling, and a larger UI font keeps the
+        // same number of visible rows instead of fewer.
+        const SELECT_MAX_VISIBLE_ROWS: usize = 8;
         let row_h = picker::entry_height(&theme);
         let list_pad_y = picker::list_padding_y(&theme);
-        let list_h = (row_h * rows.len() as f32 + list_pad_y * 2.).min(px(220.));
+        let list_h =
+            row_h * rows.len().min(SELECT_MAX_VISIBLE_ROWS) as f32 + list_pad_y * 2.;
         let list: AnyElement = if empty {
             div()
                 .w_full()
@@ -10087,6 +10092,7 @@ mod theme_catalog_tests {
                     vec![
                         theme::ThemeId::Orbit,
                         theme::ThemeId::OrbitDarker,
+                        theme::ThemeId::OrbitCarbon,
                         theme::ThemeId::OrbitCobalt,
                         theme::ThemeId::OrbitAzure,
                         theme::ThemeId::Flexoki,
