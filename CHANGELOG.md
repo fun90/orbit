@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Security: patched update-signature library.** `ed25519-dalek` moves to
+  3.0, which brings `curve25519-dalek` 5.1 and the fix for RUSTSEC-2026-0620
+  (a scalar-multiplication bug in its AVX-512 backend). Update signatures are
+  verified exactly as before.
+
 - **Queue and approvals sit on the composer.** Queued follow-ups, approval
   requests, questions and the retry status now share one tray that rests on
   top of the composer like a layer attached to it, instead of floating as
