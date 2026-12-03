@@ -390,6 +390,7 @@ impl OrbitApp {
 /// A server group's header: the server glyph and the entry's name, then a
 /// spinner while listing, the count, or the reason it could not list; the
 /// refresh button fades in on hover. A press toggles the group.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn render_remote_host_row(
     name: &str,
     count: usize,

@@ -291,6 +291,7 @@ fn workspace_sidebar_rows(
 /// order (stable sort). Opening a session, or a run that has not written a
 /// message yet, must not move the row — only a new message changes
 #[cfg(test)]
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn build_sidebar_rows(
     sessions: &[SessionInfo],
     workspaces: &[PathBuf],
