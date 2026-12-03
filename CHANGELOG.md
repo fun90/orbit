@@ -36,6 +36,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the child now runs the same pi as its parent session, through the parent's
   own runtime. A child that still cannot start says why on its card.
 
+- **Collapsing a project hides all of it.** A collapsed project or server group
+  now shows only its header. It used to keep the open, pinned, running and
+  unread sessions underneath, so a project with one or two sessions looked as if
+  it would not collapse (#204). The collapsed header shows the most urgent state
+  of what it hides — waiting on you, an unread failure, a run in flight, or a
+  result to review.
+
+- **The transcript's selection menu opens on right-click.** Selecting text no
+  longer pops up the Quote / Copy menu beside the pointer; right-click the
+  selection, or press Shift+F10, to open it (#204).
+
+- **A stronger text-selection highlight.** Selected text in the transcript,
+  editor and terminal is easier to see in every theme, and a custom accent's
+  highlight is never fainter than its theme's (#204).
+
 ## [0.2.23] - 2026-12-01
 
 - **Model colors on Usage.** Each model now carries a consistent, vibrant

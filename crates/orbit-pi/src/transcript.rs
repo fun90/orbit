@@ -1500,22 +1500,6 @@ impl Transcript {
         )
     }
 
-    #[cfg(test)]
-    pub(crate) fn test_open_selection_toolbar(&self, text: &str, cx: &mut gpui::App) {
-        transcript_view::test_open_toolbar(&self.text_selection, text, cx);
-    }
-
-    #[cfg(test)]
-    pub(crate) fn test_selection_toolbar_open(&self) -> bool {
-        transcript_view::test_toolbar_open(&self.text_selection)
-    }
-
-    /// Escape: close the selection toolbar, keeping the selection. `false`
-    /// when the toolbar is not open.
-    pub fn close_selection_toolbar(&self, window: &mut gpui::Window) -> bool {
-        transcript_view::close_selection_toolbar(&self.text_selection, window)
-    }
-
     /// Where the text menu's file items (Open, Reveal, Copy Path, Save As)
     /// send a path written in this transcript; `None` leaves them out.
     pub fn set_file_opener(&self, opener: Option<crate::transcript_view::FileOpener>) {

@@ -251,15 +251,10 @@ fn workspace_sidebar_rows(
     expanded_workspace_groups: &HashSet<String>,
     expanded_session_groups: &HashMap<String, usize>,
     pinned: &HashSet<PathBuf>,
-    // Sessions with a live pi process that is currently mid-run. A running
-    // session stays visible under a collapsed group header, like the open
-    // session, so active work is never lost behind a collapse.
+    // Sessions with a live pi process that is currently mid-run. They beat an
+    // open group's cap; a collapsed group hides them with everything else and
+    // its header announces them instead (`collapsed_group_lane`).
     running_paths: &HashSet<PathBuf>,
-    // Sessions carrying a review mark. They stay visible under a collapsed
-    // group header for the same reason running ones do — the whole point of
-    // the mark is that the result is still unread, and a collapse that hides
-    // it turns the mark back into a search (issue #83).
-    review_paths: &HashSet<PathBuf>,
     // Sessions inside a project group the user arranged by hand: path → place
     // in that group (`session_order`). Empty keeps plain recency, which is
     // what every group starts as.
@@ -281,7 +276,6 @@ fn workspace_sidebar_rows(
             expanded_session_groups,
             pinned,
             running_paths,
-            review_paths,
         );
     }
     side_rows
@@ -304,7 +298,9 @@ pub(crate) fn build_sidebar_rows(
     pinned: &HashSet<PathBuf>,
     active_path: &Option<PathBuf>,
     running_paths: &HashSet<PathBuf>,
-    review_paths: &HashSet<PathBuf>,
+    // Kept for the tests' call shape: a review mark no longer changes which
+    // rows a group lists, only what its collapsed header says.
+    _review_paths: &HashSet<PathBuf>,
     session_ranks: &HashMap<PathBuf, usize>,
 ) -> Vec<SideRow> {
     workspace_sidebar_rows(
@@ -318,7 +314,6 @@ pub(crate) fn build_sidebar_rows(
         expanded_session_groups,
         pinned,
         running_paths,
-        review_paths,
         session_ranks,
     )
 }
@@ -410,8 +405,8 @@ fn sidebar_groups(
     groups
 }
 
-/// Lay one workspace group into rows: its header, then either the collapsed
-/// always-visible rows or the capped session list with its overflow toggle.
+/// Lay one workspace group into rows: its header, then — unless the group is
+/// collapsed — the capped session list with its overflow toggle.
 #[allow(clippy::too_many_arguments)]
 fn emit_workspace_group(
     side_rows: &mut Vec<SideRow>,
@@ -425,7 +420,6 @@ fn emit_workspace_group(
     expanded_session_groups: &HashMap<String, usize>,
     pinned: &HashSet<PathBuf>,
     running_paths: &HashSet<PathBuf>,
-    review_paths: &HashSet<PathBuf>,
 ) {
     let collapsed = is_workspace_group_collapsed(
         &label,
@@ -445,19 +439,10 @@ fn emit_workspace_group(
             .is_some_and(|path| pinned.contains(path) || running_paths.contains(path))
     };
     if collapsed {
-        // Pins, unread results and live work remain reachable.
-        side_rows.extend(
-            ixs.iter()
-                .copied()
-                .filter(|&ix| {
-                    layout.active(ix)
-                        || protected(ix)
-                        || layout
-                            .local_path(ix)
-                            .is_some_and(|path| review_paths.contains(path))
-                })
-                .map(|ix| layout.row(ix)),
-        );
+        // A collapsed group is its header alone. Keeping the open, pinned,
+        // running and unread rows under it meant a project with one or two
+        // sessions never visibly closed (issue #204); the header's glyph and
+        // status lane say what is inside instead.
         return;
     }
 
@@ -958,9 +943,8 @@ pub(crate) fn sticky_sidebar_header(list: &ListState, rows: &[SideRow]) -> Optio
     let header_ix = rows[..=scan_end]
         .iter()
         .rposition(|row| matches!(row, SideRow::Workspace { .. }))?;
-    // A collapsed group shows only its always-visible rows (the open, running,
-    // pinned, or review-marked sessions), so there is no long history to label
-    // — and pinning its header would mask the previous group's rows.
+    // A collapsed group is its header alone, so there is no history under it
+    // to label — and pinning its header would mask the previous group's rows.
     if matches!(
         rows.get(header_ix),
         Some(SideRow::Workspace {
@@ -1055,6 +1039,29 @@ pub(crate) fn status_lane(status: Option<SessionStatus>, review: Option<ReviewMa
             None => StatusLane::Unknown,
         },
     }
+}
+
+/// What a collapsed project header announces: the most urgent state among the
+/// sessions it hides, or `None` when none of them needs a look. A collapse is
+/// header-only (issue #204), so this is the one place live and unread work
+/// under it can still be seen. A person-blocked agent outranks a failure
+/// nobody has read, which outranks a run in flight, which outranks an unread
+/// finished result; settled, read and never-run states announce nothing.
+pub(crate) fn collapsed_group_lane(
+    lanes: impl IntoIterator<Item = StatusLane>,
+) -> Option<StatusLane> {
+    let urgency = |lane: &StatusLane| match lane {
+        StatusLane::Blocked(_) => Some(4),
+        StatusLane::UnreadFailed => Some(3),
+        StatusLane::Progress => Some(2),
+        StatusLane::UnreadDone => Some(1),
+        _ => None,
+    };
+    lanes
+        .into_iter()
+        .filter_map(|lane| urgency(&lane).map(|rank| (rank, lane)))
+        .max_by_key(|(rank, _)| *rank)
+        .map(|(_, lane)| lane)
 }
 
 /// The lane glyph, or nothing. `Idle` and `Unknown` paint no glyph at all: a
@@ -1694,6 +1701,28 @@ pub(crate) fn render_side_row(
                 .and_then(|state| state.target.as_ref())
                 .filter(|target| target.label == label)
                 .map(|target| target.after);
+            // A collapsed header stands in for the rows it hides, so it shows
+            // the most urgent of their lanes, read the same way a row reads
+            // its own (a run in flight supersedes an unread mark).
+            let header_lane = collapsed
+                .then(|| {
+                    collapsed_group_lane(
+                        sessions_data
+                            .iter()
+                            .filter(|session| &session.cwd == cwd)
+                            .map(|session| {
+                                let running = (active_path == Some(session.path.as_path())
+                                    && agent_running)
+                                    || running_paths.contains(&session.path);
+                                let review = review_marks
+                                    .get(&session.path)
+                                    .copied()
+                                    .filter(|_| !running);
+                                status_lane(session_statuses.get(&session.path).copied(), review)
+                            }),
+                    )
+                })
+                .flatten();
             let drag_label = label.clone();
             let this_drop = this.clone();
             // Outer shell: inter-group spacing only — horizontal inset comes
@@ -1883,6 +1912,9 @@ pub(crate) fn render_side_row(
                     // project with nothing in it says so by having no rows
                     // under it; a `0` here would only be a number doing no
                     // work.
+                    .when_some(header_lane, |header, lane| {
+                        header.child(session_status_lane(row_ix, lane, None, theme))
+                    })
                     .when(*count > 0, |header| {
                         header.child(
                             div()
@@ -5157,11 +5189,12 @@ impl OrbitApp {
                     }
                 );
                 servers.push(header);
-                let limit = if collapsed {
-                    0
-                } else {
-                    crate::remote_sessions::GROUP_VISIBLE
-                };
+                // A collapsed server group is its header alone, like a
+                // collapsed project (issue #204).
+                if collapsed {
+                    continue;
+                }
+                let limit = crate::remote_sessions::GROUP_VISIBLE;
                 let active_outside = sessions
                     .iter()
                     .skip(limit)
@@ -5193,7 +5226,6 @@ impl OrbitApp {
                 &self.expanded_session_groups,
                 pinned,
                 &running,
-                &self.awaiting_review.keys().cloned().collect(),
                 &crate::session_order::ranks(),
             ),
         };
@@ -7115,6 +7147,31 @@ mod tests {
         assert_eq!(
             divergence_labels(Some((3, 4))),
             (Some("↑3".to_string()), Some("↓4".to_string()))
+        );
+    }
+
+    /// Issue #204: a collapsed project hides every row, so its header has to
+    /// carry what would have been worth opening it for — the most urgent of
+    /// its sessions' states, or nothing when none of them needs a look.
+    #[test]
+    fn a_collapsed_header_reports_its_most_urgent_session() {
+        use StatusLane::*;
+        assert_eq!(collapsed_group_lane([]), None);
+        assert_eq!(
+            collapsed_group_lane([Idle, Done, Failed, Stopped, Unknown]),
+            None,
+            "settled, read states are not worth announcing"
+        );
+        assert_eq!(collapsed_group_lane([Done, UnreadDone]), Some(UnreadDone));
+        assert_eq!(collapsed_group_lane([UnreadDone, Progress]), Some(Progress));
+        assert_eq!(
+            collapsed_group_lane([Progress, UnreadFailed, UnreadDone]),
+            Some(UnreadFailed)
+        );
+        assert_eq!(
+            collapsed_group_lane([UnreadFailed, Blocked(BlockReason::Input), Progress]),
+            Some(Blocked(BlockReason::Input)),
+            "an agent waiting on a person outranks everything"
         );
     }
 

@@ -278,9 +278,8 @@ impl Render for OrbitApp {
         let show_first_message = self.sidebar_show_first_message;
         let show_updated = self.sidebar_show_updated;
         let show_shortcuts = self.sidebar_shortcut_hints;
-        // Parked (background) sessions mid-run — they keep their row under a
-        // collapsed workspace header, like the open session, so a live task
-        // is never hidden by a collapse. Also drives the running loader.
+        // Parked (background) sessions mid-run: they beat an open group's cap,
+        // light a collapsed group's header lane, and drive the running loader.
         let running_paths: Rc<HashSet<PathBuf>> = Rc::new(
             self.lives
                 .iter()

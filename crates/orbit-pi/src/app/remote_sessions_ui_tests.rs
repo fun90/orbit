@@ -103,6 +103,24 @@ fn each_host_entry_lists_the_sessions_in_its_folder(cx: &mut gpui::TestAppContex
     });
 }
 
+/// Issue #204: a collapsed server group is its header alone, the open
+/// session included, the same as a collapsed project.
+#[gpui::test]
+fn a_collapsed_server_group_hides_its_open_session(cx: &mut gpui::TestAppContext) {
+    let app = app_with_hosts(cx);
+    cx.update(|cx| {
+        app.update(cx, |app, cx| {
+            let open = session("d5", "/home/deploy/demo", 5);
+            app.remote = Some(app.remote_hosts[1].clone());
+            app.current_session_path = Some(PathBuf::from(&open.path));
+            assert!(layout(app).contains(&"d5".to_string()), "open row listed");
+
+            app.toggle_remote_session_group("demo on vps", cx);
+            assert_eq!(layout(app), ["# vps (1)", "o", "# demo on vps (12)"]);
+        });
+    });
+}
+
 #[gpui::test]
 fn the_sidebar_lists_servers_except_while_searching(cx: &mut gpui::TestAppContext) {
     let app = app_with_hosts(cx);
@@ -308,7 +326,6 @@ fn new_remote_session_appears_once_and_stays_visible_until_the_list_catches_up(
             app.current_workspace = Some(PathBuf::from("/local/demo"));
             app.workspaces = vec![PathBuf::from("/local/demo")];
             app.remote_hosts[1].local_dir = Some("/local/demo".into());
-            app.collapsed_workspaces.insert("demo".into());
             app.current_session_path = Some(PathBuf::from(&draft.path));
             let active = |app: &OrbitApp| {
                 app.sidebar_rows(&[], &HashSet::new())
@@ -323,7 +340,7 @@ fn new_remote_session_appears_once_and_stays_visible_until_the_list_catches_up(
             app.transcript.append_user_message("First prompt", vec![]);
             assert!(app.sidebar_sessions().is_empty(), "no local placeholder");
             let before = active(app);
-            assert_eq!(before.len(), 1, "open row survives the collapsed project");
+            assert_eq!(before.len(), 1, "the open row appears once under its project");
             assert_eq!(&before[0].first_message, "First prompt");
             assert_eq!(active(app), before, "rendering does not restamp activity");
 

@@ -858,7 +858,7 @@ const ORBIT: Palette = Palette {
     // each other: one level of charcoal is not a state a pointer can see.
     hover: 0x242427,
     active: 0x2D2D31,
-    selection: 0x3A2C26,
+    selection: 0x3F3029,
     selected_surface: 0x28282C,
     selection_fg: 0xF5F5F6,
     border: 0x2A2A2E,
@@ -906,7 +906,7 @@ const ORBIT_DARKER: Palette = Palette {
     elevated: 0x1A1918,
     hover: 0x201F1D,
     active: 0x292826,
-    selection: 0x33261F,
+    selection: 0x46342B,
     selected_surface: 0x242321,
     selection_fg: 0xEFEDEA,
     border: 0x2A2826,
@@ -958,7 +958,7 @@ const ORBIT_CARBON: Palette = Palette {
     hover: 0x1E1E1E,
     active: 0x272727,
     // Text selection is a cyan-tinted wash, distinct from every row step.
-    selection: 0x1B3237,
+    selection: 0x203B41,
     selected_surface: 0x222222,
     selection_fg: 0xF8F8F8,
     border: 0x242424,
@@ -1008,7 +1008,7 @@ const ORBIT_COBALT: Palette = Palette {
     elevated: 0x1E1F22,
     hover: 0x242528,
     active: 0x2E3034,
-    selection: 0x1D2B3F,
+    selection: 0x293D59,
     selected_surface: 0x292A2E,
     selection_fg: 0xEEEFF2,
     border: 0x2E3034,
@@ -1063,7 +1063,7 @@ const ORBIT_AZURE: Palette = Palette {
     hover: 0x2A2B2F,
     active: 0x323438,
     // Text selection remains a subtle blue wash, separate from row surfaces.
-    selection: 0x2A3445,
+    selection: 0x303C4F,
     selected_surface: 0x2E3034,
     selection_fg: 0xE6E7EA,
     border: 0x2C2E32,
@@ -1114,7 +1114,7 @@ const ORBIT_AZURE_LIGHT: Palette = Palette {
     elevated: 0xF0F0F0,
     hover: 0xEBEBEB,
     active: 0xE2E2E2,
-    selection: 0xE8EEFA,
+    selection: 0xDBE4F7,
     selected_surface: 0xE6E6E6,
     selection_fg: 0x171717,
     border: 0xE5E5E5,
@@ -1165,7 +1165,7 @@ const ORBIT_LIGHT: Palette = Palette {
     elevated: 0xEDEDF0,
     hover: 0xE6E6E9,
     active: 0xDFDFE2,
-    selection: 0xF5DDD4,
+    selection: 0xF4DBD2,
     selected_surface: 0xE3E3E6,
     selection_fg: 0x111113,
     border: 0xDCDCE0,
@@ -1212,7 +1212,7 @@ const ORBIT_PAPER: Palette = Palette {
     elevated: 0xE9E9EC,
     hover: 0xE3E3E7,
     active: 0xDBDBE0,
-    selection: 0xE3E9F7,
+    selection: 0xC5D5FA,
     selected_surface: 0xDFDFE3,
     selection_fg: 0x232327,
     border: 0xE0E0E4,
@@ -1259,7 +1259,7 @@ const ORBIT_CONTRAST: Palette = Palette {
     elevated: 0xEDEDED,
     hover: 0xE6E6E6,
     active: 0xDBDBDB,
-    selection: 0xE4EBFA,
+    selection: 0xBBCCF2,
     selected_surface: 0xE0E0E0,
     selection_fg: 0x0F0F0F,
     border: 0xC9C9C9,
@@ -1305,7 +1305,7 @@ const FLEXOKI_LIGHT: Palette = Palette {
     elevated: 0xE6E4D9,
     hover: 0xDAD8CE,
     active: 0xCECDC3,
-    selection: 0xE7E4D6,
+    selection: 0xD2CCB2,
     selected_surface: 0xD4D2C8,
     selection_fg: 0x282726,
     border: 0xDAD8CE,
@@ -1357,7 +1357,7 @@ const FLEXOKI: Palette = Palette {
     elevated: 0x252221,
     hover: 0x2B2928,
     active: 0x343331,
-    selection: 0x26242C,
+    selection: 0x3B3844,
     selected_surface: 0x302E2E,
     selection_fg: 0xCECDC3,
     border: 0x2D2C2A,
@@ -1459,7 +1459,7 @@ const OPERATIONAL_LIGHT: Palette = Palette {
     elevated: 0xF7F7F2,
     hover: 0xEEEEEA,
     active: 0xE4E5DF,
-    selection: 0xE1E9D1,
+    selection: 0xD2DEBA,
     selected_surface: 0xE9E9E4,
     selection_fg: 0x24291C,
     border: 0xE1E2DC,
@@ -1508,7 +1508,7 @@ const ORBIT_ONYX: Palette = Palette {
     elevated: 0x1B1C20,
     hover: 0x202126,
     active: 0x282A2E,
-    selection: 0x272A42,
+    selection: 0x2B2E49,
     selected_surface: 0x24262A,
     selection_fg: 0xF7F8F8,
     border: 0x23252A,
@@ -2881,7 +2881,7 @@ mod tests {
             ("accent", dark.accent, 0x2F64CF),
             ("accent_hover", dark.accent_hover, 0x3A6ED8),
             ("accent_pressed", dark.accent_pressed, 0x2858B8),
-            ("selection", dark.selection, 0x2A3445),
+            ("selection", dark.selection, 0x303C4F),
             ("focus_ring", dark.focus_ring, 0x7EA6F2),
             ("success", dark.success, 0x5DB08C),
             ("warning", dark.warning, 0xD9AE66),
@@ -2907,7 +2907,7 @@ mod tests {
             ("accent", light.accent, 0x286CF0),
             ("accent_hover", light.accent_hover, 0x1F5DD8),
             ("accent_pressed", light.accent_pressed, 0x194BB5),
-            ("selection", light.selection, 0xE8EEFA),
+            ("selection", light.selection, 0xDBE4F7),
             ("focus_ring", light.focus_ring, 0x286CF0),
             ("success", light.success, 0x247A56),
             ("warning", light.warning, 0x94600D),
@@ -3029,6 +3029,27 @@ mod tests {
             assert!(
                 c(p.action_fg, p.action) >= 4.5,
                 "{id:?}: primary action rest state"
+            );
+        }
+    }
+
+    /// Issue #204: the text-selection wash read as no highlight at all — every
+    /// palette sat between 1.07:1 and 1.73:1 on its canvas. A dark palette's
+    /// wash now holds 1.55:1 and a light one's 1.15:1; light palettes stop
+    /// lower because their accent ink is already near 4.5:1, and the floors
+    /// in `selection_rows_keep_their_metadata_readable` win.
+    #[test]
+    fn the_text_selection_wash_is_visible_on_the_canvas() {
+        for id in ThemeId::ALL {
+            let p = palette(id);
+            let floor = match Theme::for_id(id).mode {
+                ThemeMode::Dark => 1.55,
+                ThemeMode::Light => 1.15,
+            };
+            let seen = contrast(p.selection, p.background);
+            assert!(
+                seen >= floor,
+                "{id:?}: selection wash {seen:.2}:1 on the canvas, want {floor}:1"
             );
         }
     }

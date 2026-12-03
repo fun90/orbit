@@ -503,18 +503,6 @@ impl Selection {
     }
 }
 
-/// How the text menu was opened, which decides who owns the keyboard and the
-/// next press.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum TextMenuKind {
-    /// Right-click or Shift+F10: the menu takes the keyboard until it closes,
-    /// and the next press only dismisses it.
-    Context,
-    /// Shown when a selection finishes: the keyboard stays where it was, and
-    /// the next press in the transcript starts a new selection.
-    Toolbar,
-}
-
 /// The menu over transcript text: `Copy Selection` reads the live selection,
 /// `Copy Message` carries the message text captured on open.
 #[derive(Clone)]
@@ -533,7 +521,6 @@ struct TextMenu {
     /// Which side the selection starts on, captured on open: the selection
     /// cannot change while the menu is open.
     quote_source: Option<crate::annotation::QuoteSource>,
-    kind: TextMenuKind,
     /// The file path the menu was opened on (the one under the pointer, or a
     /// selection that is one), captured on open. `None` hides the file items.
     file: Option<String>,
@@ -559,11 +546,10 @@ pub(crate) fn open_selection_menu_from_keyboard(
         let Some(anchor) = state.selection_end_anchor() else {
             return false;
         };
-        // A menu opened over the right-click menu keeps its opener; over the
-        // toolbar (which never took the keyboard) the opener is what has it.
+        // A menu opened over an open one keeps its opener to return to.
         let restore = match state.menu.as_ref() {
-            Some(menu) if menu.kind == TextMenuKind::Context => menu.restore.clone(),
-            _ => window.focused(cx),
+            Some(menu) => menu.restore.clone(),
+            None => window.focused(cx),
         };
         (anchor, restore, state.quote.is_some())
     };
@@ -572,7 +558,6 @@ pub(crate) fn open_selection_menu_from_keyboard(
         &state.borrow(),
         &messages.borrow(),
         anchor,
-        TextMenuKind::Context,
         focus.clone(),
         restore,
     ) else {
@@ -588,75 +573,12 @@ pub(crate) fn open_selection_menu_from_keyboard(
     true
 }
 
-/// Close the text menu when it is the selection toolbar, keeping the
-/// selection. `false` (and nothing closed) for any other state.
-pub(crate) fn close_selection_toolbar(state: &TextSelectionState, window: &mut Window) -> bool {
-    let toolbar = state
-        .borrow()
-        .menu
-        .as_ref()
-        .is_some_and(|menu| menu.kind == TextMenuKind::Toolbar);
-    if toolbar {
-        close_text_menu(state, window);
-    }
-    toolbar
-}
-
-/// Test hook: select all of `text` (one block of message 0) and show the
-/// toolbar over it, as a finished drag would.
-#[cfg(test)]
-pub(crate) fn test_open_toolbar(state: &TextSelectionState, text: &str, cx: &mut App) {
-    let mut guard = state.borrow_mut();
-    guard.selection = Some(Selection {
-        blocks: vec![SelectedBlock {
-            key: ElementId::Name("test-block".into()),
-            text: text.to_string().into(),
-            message_ix: 0,
-        }],
-        anchor: SelectPoint { block: 0, offset: 0 },
-        focus: SelectPoint {
-            block: 0,
-            offset: text.len(),
-        },
-        granularity: SelectGranularity::Character,
-        initial: None,
-    });
-    guard.menu = Some(TextMenu {
-        position: point(px(0.), px(0.)),
-        message_text: text.to_string(),
-        focus: cx.focus_handle(),
-        restore: None,
-        highlight: crate::ui::menu::MenuState::default(),
-        keyed: false,
-        quote_source: None,
-        kind: TextMenuKind::Toolbar,
-        file: None,
-    });
-}
-
-/// Test hook: whether the selection toolbar is showing.
-#[cfg(test)]
-pub(crate) fn test_toolbar_open(state: &TextSelectionState) -> bool {
-    state
-        .borrow()
-        .menu
-        .as_ref()
-        .is_some_and(|menu| menu.kind == TextMenuKind::Toolbar)
-}
-
-/// Where the toolbar opens relative to the release: below and right of the
-/// pointer, so the release never lands on an item and the pointer does not
-/// cover the first label.
-const TOOLBAR_OFFSET_X: f32 = 4.;
-const TOOLBAR_OFFSET_Y: f32 = 12.;
-
 /// The menu for the live selection, its message and side read from the
 /// selection's first block. `None` without a selection.
 fn selection_menu(
     state: &TextSelection,
     messages: &[ChatMessage],
     position: gpui::Point<Pixels>,
-    kind: TextMenuKind,
     focus: gpui::FocusHandle,
     restore: Option<gpui::FocusHandle>,
 ) -> Option<TextMenu> {
@@ -670,7 +592,6 @@ fn selection_menu(
         highlight: crate::ui::menu::MenuState::default(),
         keyed: false,
         quote_source: Some(quote_source(message)),
-        kind,
         file: state.file_in_selection(&selected),
     })
 }
@@ -680,31 +601,6 @@ fn quote_source(message: &ChatMessage) -> crate::annotation::QuoteSource {
         crate::annotation::QuoteSource::User
     } else {
         crate::annotation::QuoteSource::Assistant
-    }
-}
-
-/// Show the toolbar for a drag that just ended at `release`. It never takes
-/// the keyboard: it is an offer, not a mode.
-fn open_selection_toolbar(
-    state: &TextSelectionState,
-    messages: &RefCell<Vec<ChatMessage>>,
-    release: gpui::Point<Pixels>,
-    cx: &mut App,
-) {
-    let position = point(
-        release.x + px(TOOLBAR_OFFSET_X),
-        release.y + px(TOOLBAR_OFFSET_Y),
-    );
-    let menu = selection_menu(
-        &state.borrow(),
-        &messages.borrow(),
-        position,
-        TextMenuKind::Toolbar,
-        cx.focus_handle(),
-        None,
-    );
-    if let Some(menu) = menu {
-        state.borrow_mut().menu = Some(menu);
     }
 }
 
@@ -1910,18 +1806,12 @@ fn register_text_selection(
             if phase != DispatchPhase::Capture || !hitbox.is_hovered(window) {
                 return;
             }
-            let context_menu_open = state
-                .borrow()
-                .menu
-                .as_ref()
-                .is_some_and(|menu| menu.kind == TextMenuKind::Context);
+            let menu_open = state.borrow().menu.is_some();
             match event.button {
                 MouseButton::Left => {
-                    // An open right-click menu owns the next press; its
-                    // outside-click handler dismisses it without disturbing
-                    // the selection. The toolbar does not: the press starts a
-                    // new selection, which closes it.
-                    if context_menu_open {
+                    // An open menu owns the next press; its outside-click
+                    // handler dismisses it without disturbing the selection.
+                    if menu_open {
                         return;
                     }
                     // The selection counts clicks itself (1 caret, 2 word,
@@ -1941,11 +1831,10 @@ fn register_text_selection(
                         .unwrap_or_default();
                     let focus = cx.focus_handle();
                     // A menu re-opened over an open one keeps the original
-                    // opener to return to; the toolbar never took the
-                    // keyboard, so over it the opener is what has focus.
+                    // opener to return to.
                     let restore = match state.borrow().menu.as_ref() {
-                        Some(menu) if menu.kind == TextMenuKind::Context => menu.restore.clone(),
-                        _ => window.focused(cx),
+                        Some(menu) => menu.restore.clone(),
+                        None => window.focused(cx),
                     };
                     let quote_source = state
                         .borrow()
@@ -1961,7 +1850,6 @@ fn register_text_selection(
                         highlight: crate::ui::menu::MenuState::default(),
                         keyed: false,
                         quote_source,
-                        kind: TextMenuKind::Context,
                         file,
                     });
                     window.refresh();
@@ -1982,38 +1870,21 @@ fn register_text_selection(
     });
     window.on_mouse_event({
         let state = state.clone();
-        let messages = messages.clone();
         move |event: &MouseUpEvent, phase, window, cx| {
             if phase != DispatchPhase::Capture || event.button != MouseButton::Left {
                 return;
             }
-            let (was_dragging, url) = {
-                let mut state = state.borrow_mut();
-                let was_dragging = state.dragging;
-                (was_dragging, state.finish_selection(event.position))
-            };
+            // A finished drag only selects: the menu waits for a
+            // right-click or Shift+F10 (issue #204).
+            let url = state.borrow_mut().finish_selection(event.position);
             if let Some(url) = url {
                 if let Some(value) = url.strip_prefix("orbit-color-copy:") {
                     cx.write_to_clipboard(ClipboardItem::new_string(value.to_owned()));
                 } else {
                     cx.open_url(&url);
                 }
-            } else if was_dragging {
-                // A press that began in the transcript and left text selected
-                // (a drag, a double or triple click) offers the toolbar.
-                open_selection_toolbar(&state, &messages, event.position, cx);
             }
             window.refresh();
-        }
-    });
-    // Scrolling moves the text out from under the toolbar; close it rather
-    // than leave it over the wrong words.
-    window.on_mouse_event({
-        let state = state.clone();
-        move |_: &gpui::ScrollWheelEvent, phase, window, _| {
-            if phase == DispatchPhase::Capture {
-                close_selection_toolbar(&state, window);
-            }
         }
     });
     window.on_mouse_event({
@@ -14009,7 +13880,6 @@ mod tests {
                 highlight: crate::ui::menu::MenuState::default(),
                 keyed: false,
                 quote_source: Some(QuoteSource::User),
-                kind: TextMenuKind::Context,
                 file: None,
             });
             text_menu_key(&selection, "down", window, cx);
@@ -14080,7 +13950,6 @@ mod tests {
                 highlight: crate::ui::menu::MenuState::default(),
                 keyed: false,
                 quote_source: None,
-                kind: TextMenuKind::Context,
                 file: None,
             });
             opener
@@ -17534,28 +17403,33 @@ mod tests {
         toolbar_paint(cx, &fixture.view);
     }
 
-    fn menu_kind(state: &TextSelectionState) -> Option<TextMenuKind> {
-        state.borrow().menu.as_ref().map(|menu| menu.kind)
+    fn menu_open(state: &TextSelectionState) -> bool {
+        state.borrow().menu.is_some()
     }
 
-    /// Finishing a drag over text shows the selection toolbar beside the
-    /// release point, and the keyboard stays where it was: someone mid-way
-    /// through a message keeps typing into it.
+    /// Issue #204: finishing a drag selects the text and nothing else. The
+    /// menu waits for a right-click (or Shift+F10), like any native text view,
+    /// and the keyboard stays where it was.
     #[gpui::test]
-    fn a_finished_selection_opens_the_toolbar_without_taking_focus(
-        cx: &mut gpui::TestAppContext,
-    ) {
+    fn a_finished_selection_opens_no_menu(cx: &mut gpui::TestAppContext) {
         let cx = cx.add_empty_window();
         let fixture = toolbar_fixture(cx);
         toolbar_drag(cx, &fixture, fixture.bravo, fixture.charlie);
         assert!(fixture.state.borrow().selected_text().is_some());
-        assert_eq!(menu_kind(&fixture.state), Some(TextMenuKind::Toolbar));
-        let position = fixture.state.borrow().menu.as_ref().unwrap().position;
-        assert!(
-            position.y > fixture.charlie.y,
-            "the toolbar opens clear of the release point"
-        );
+        assert!(fixture.state.borrow().menu.is_none(), "no menu until asked for");
         cx.update(|window, _| assert!(fixture.composer.is_focused(window)));
+
+        // A right-click on the selection opens the menu.
+        cx.simulate_event(MouseDownEvent {
+            position: fixture.bravo,
+            button: MouseButton::Right,
+            click_count: 1,
+            modifiers: gpui::Modifiers::none(),
+            first_mouse: false,
+        });
+        toolbar_paint(cx, &fixture.view);
+        assert!(fixture.state.borrow().menu.is_some());
+        assert!(fixture.state.borrow().selected_text().is_some());
     }
 
     #[gpui::test]
@@ -17590,7 +17464,7 @@ mod tests {
             first_mouse: false,
         });
         toolbar_paint(cx, &fixture.view);
-        assert_eq!(menu_kind(&fixture.state), Some(TextMenuKind::Context));
+        assert!(menu_open(&fixture.state));
         let [open, reveal, copy, save, quote] = [
             "transcript-open-file",
             "transcript-reveal-file",
@@ -17621,56 +17495,7 @@ mod tests {
         let fixture = toolbar_fixture(cx);
         toolbar_drag(cx, &fixture, fixture.bravo, fixture.bravo);
         assert!(fixture.state.borrow().selected_text().is_none());
-        assert_eq!(menu_kind(&fixture.state), None);
-    }
-
-    /// With the toolbar up, the next press in the transcript starts a new
-    /// selection at once; it is not spent dismissing the toolbar.
-    #[gpui::test]
-    fn a_press_with_the_toolbar_open_starts_a_new_selection(cx: &mut gpui::TestAppContext) {
-        let cx = cx.add_empty_window();
-        let fixture = toolbar_fixture(cx);
-        toolbar_drag(cx, &fixture, fixture.bravo, fixture.charlie);
-        assert_eq!(menu_kind(&fixture.state), Some(TextMenuKind::Toolbar));
-        toolbar_drag(cx, &fixture, fixture.charlie, fixture.charlie);
-        assert_eq!(menu_kind(&fixture.state), None);
-        assert!(
-            fixture.state.borrow().selected_text().is_none(),
-            "the press replaced the old selection with a caret"
-        );
-    }
-
-    /// Escape (routed here by the app) closes the toolbar and keeps the
-    /// selection; it leaves a right-click menu to its own key handling.
-    #[gpui::test]
-    fn escape_closes_the_toolbar_and_keeps_the_selection(cx: &mut gpui::TestAppContext) {
-        let cx = cx.add_empty_window();
-        let fixture = toolbar_fixture(cx);
-        toolbar_drag(cx, &fixture, fixture.bravo, fixture.charlie);
-        let closed = cx.update(|window, _| close_selection_toolbar(&fixture.state, window));
-        assert!(closed);
-        assert_eq!(menu_kind(&fixture.state), None);
-        assert!(fixture.state.borrow().selected_text().is_some());
-        let again = cx.update(|window, _| close_selection_toolbar(&fixture.state, window));
-        assert!(!again, "nothing left to close");
-    }
-
-    /// Scrolling moves the text out from under the toolbar, so the toolbar
-    /// closes rather than float over the wrong words.
-    #[gpui::test]
-    fn scrolling_closes_the_toolbar(cx: &mut gpui::TestAppContext) {
-        let cx = cx.add_empty_window();
-        let fixture = toolbar_fixture(cx);
-        toolbar_drag(cx, &fixture, fixture.bravo, fixture.charlie);
-        assert_eq!(menu_kind(&fixture.state), Some(TextMenuKind::Toolbar));
-        cx.simulate_event(gpui::ScrollWheelEvent {
-            position: fixture.bravo,
-            delta: gpui::ScrollDelta::Pixels(point(px(0.), px(-40.))),
-            modifiers: gpui::Modifiers::none(),
-            touch_phase: gpui::TouchPhase::Moved,
-        });
-        assert_eq!(menu_kind(&fixture.state), None);
-        assert!(fixture.state.borrow().selected_text().is_some());
+        assert!(!menu_open(&fixture.state));
     }
 
     /// Shift+F10 opens the menu at the selection's end with the keyboard: it
@@ -17684,7 +17509,7 @@ mod tests {
             open_selection_menu_from_keyboard(&fixture.state, &fixture.messages, window, cx)
         });
         assert!(!opened, "no selection, nothing to open");
-        assert_eq!(menu_kind(&fixture.state), None);
+        assert!(!menu_open(&fixture.state));
 
         toolbar_drag(cx, &fixture, fixture.bravo, fixture.charlie);
         let opened = cx.update(|window, cx| {
@@ -17692,7 +17517,6 @@ mod tests {
         });
         assert!(opened);
         let menu = fixture.state.borrow().menu.clone().expect("menu open");
-        assert_eq!(menu.kind, TextMenuKind::Context);
         assert!(menu.keyed, "a keyboard-opened menu shows its cursor");
         // No composer in this view, so Quote is disabled and Copy Selection
         // is the first item that acts.
