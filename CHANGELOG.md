@@ -30,6 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ends the composition when Windows says the IME session is over or the input
   language changes.
 
+- **Subagents start on Windows.** Delegating to scout, worker or reviewer no
+  longer fails at once with "child exited 1" when pi was installed with npm
+  (#205). Node cannot start npm's `pi.cmd` shim without a shell, so on Windows
+  the child now runs the same pi as its parent session, through the parent's
+  own runtime. A child that still cannot start says why on its card.
+
 ## [0.2.23] - 2026-12-01
 
 - **Model colors on Usage.** Each model now carries a consistent, vibrant
