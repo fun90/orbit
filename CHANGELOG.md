@@ -23,6 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   date sort across both. A new SSH session appears once, under its server
   or linked project, as soon as Orbit has the prompt and session path.
 
+- **Typing no longer freezes after switching input language on Windows.**
+  Switching input method in the middle of an IME composition used to leave
+  text fields stuck: Backspace, copy and paste did nothing until a committed
+  character came through, often only after pressing Space (#206). Orbit now
+  ends the composition when Windows says the IME session is over or the input
+  language changes.
+
 ## [0.2.23] - 2026-12-01
 
 - **Model colors on Usage.** Each model now carries a consistent, vibrant

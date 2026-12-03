@@ -4251,6 +4251,40 @@ mod geometry_tests {
         });
     }
 
+    /// Issue #206 regression: switching input language mid-composition leaves
+    /// the session open with an empty preedit, and the IME then ends it
+    /// (`WM_IME_ENDCOMPOSITION` / `WM_INPUTLANGCHANGE`), which gpui now
+    /// delivers as `unmark_text`. That must close the Windows key gate and give
+    /// Backspace back to the composer — otherwise Backspace, copy and paste
+    /// stay dead until a committed character happens to end the session.
+    #[gpui::test]
+    fn ime_unmark_after_an_empty_preedit_returns_the_keys(cx: &mut TestAppContext) {
+        let cx = cx.add_empty_window();
+        let input = ime_input(cx);
+        cx.update(|window, cx| {
+            input.update(cx, |input, cx| {
+                input.set_text("draft", cx);
+                input.replace_and_mark_text_in_range(None, "ni", Some(2..2), window, cx);
+                // The language switch drops the preedit…
+                input.replace_and_mark_text_in_range(None, "", None, window, cx);
+            });
+            assert!(input.read(cx).is_composing());
+            assert_eq!(input.read(cx).platform_marked_range(true), Some(5..5));
+
+            // …and then ends the session.
+            input.update(cx, |input, cx| input.unmark_text(window, cx));
+            assert!(!input.read(cx).is_composing());
+            assert_eq!(
+                input.read(cx).platform_marked_range(true),
+                None,
+                "Windows dispatches keys to the composer again"
+            );
+
+            input.update(cx, |input, cx| input.backspace(&Backspace, window, cx));
+            assert_eq!(input.read(cx).text(), "draf", "Backspace edits again");
+        });
+    }
+
     /// The composer guard alone would swallow Enter and Backspace; the IME has
     /// to receive them. On Windows gpui decides that by asking for the marked
     /// span, so a session with an empty preedit reports one at the caret —
