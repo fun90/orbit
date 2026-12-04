@@ -4872,6 +4872,7 @@ pub(crate) mod format;
 mod git_accounts_ui;
 mod git_activity_ui;
 mod mcp_ui;
+pub(crate) mod menubar_ui;
 mod new_task;
 mod open_in;
 mod permissions_ui;

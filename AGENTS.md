@@ -137,6 +137,9 @@ crates/orbit-pi/        GPUI app — window, shell, chat, settings
                         the layer painted from the app root, and the request/cancel/run
                         entry points every destructive surface asks through
   src/app/toast_ui.rs   in-app toast stack: push/dismiss helpers + the bottom-right layer
+  src/app/menubar_ui.rs the macOS menu-bar usage panel (D26): a GPUI `PopUp` window under the
+                        status item showing the quota cards, opened/closed from tray clicks
+  src/menubar.rs        the panel's pure half: status-item title, placement under the item, data age
   src/app/right_dock_ui.rs  the Subagents dock (D25): one tab per delegated subagent opened from
                         a card, the selected child's view in the shared `dock_shell` frame, the
                         top-bar chip and the controller; its own right dock, never a tab on Review

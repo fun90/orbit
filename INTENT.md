@@ -601,6 +601,30 @@ or the top-bar Subagents chip, which appears once the session has an entry.
 review section (#190). Closing the last entry hides the dock instead of falling back to Review.
 Supersedes the tabbed right pane described in the D24-era status notes.
 
+### D26 — The menu-bar usage panel is a GPUI `PopUp` window, not an AppKit popover
+
+**Choice:** a primary click on the macOS status item opens a panel of the provider quota cards
+under it; a secondary click (right button or Control-click) keeps the Show / New task / Quit menu.
+The panel is a GPUI window of `WindowKind::PopUp` — in the vendored gpui a non-activating
+`NSPanel` at pop-up level — rendered by `app/menubar_ui.rs` from the same `quota_provider_card`
+the top-bar popover uses, viewing the parked `OrbitApp`. It owns no data and repaints when the
+shell does. The status item's title carries the headline quota (`62%`, the window
+`QuotaManager::headline` meters for the top-bar pill). AppKit stays in `tray/macos.rs`, which only
+reports the click and the item's frame (`TrayEvent::TogglePanel(PanelAnchor)`) and pins the
+panel's top edge while it fits its content; the placement, title and age rules are pure functions
+in `menubar.rs`.
+
+**Why:** an `NSPopover` would need a second UI stack in AppKit for the cards, meters and theme the
+app already draws in GPUI. A non-activating panel opens over whatever app is frontmost without
+bringing Orbit forward, and works while the main window is closed, because the shell (and its
+pi process and quota cache) is parked.
+
+**Consequence:** tray clicks now wake the app immediately through a channel
+(`tray::subscribe`) instead of waiting for the next heartbeat; the heartbeat still drains the same
+queue. The panel takes key status when it opens, so Escape and an outside click (key status
+lost) close it, and a `DismissGuard` stops the closing click from reopening it. The status item
+exists only while the close policy hides to the tray (the macOS default).
+
 ## The feature parity contract
 
 Everything below must behave identically in the GPUI app (against the pi CLI) as it does in the
@@ -1609,6 +1633,16 @@ on a single 20 000-file directory (57×) and 161 ms → 42 ms on a realistic 22 
 entry tree (3.9×). Covered by `tree.rs` tests for the insert order and the
 directory/file tie, and by `panel.rs` tests for the asynchronous publish and the
 superseded walk.
+
+**Menu-bar usage panel (macOS, D26).** The status item shows the headline quota beside its
+mark and opens a panel of every connected provider's quota cards (plan, windows with meters and
+reset countdowns, balances, errors) with how long ago the data was fetched, a refresh control,
+and Show Orbit / Usage details / Quit. Data older than five minutes is re-fetched when the panel
+opens. Not yet: pace (whether a window lasts until it resets), cost and token totals, threshold
+alerts, a Settings section for what the status item shows, the panel on Windows and Linux, and a
+quota cache on disk for the first seconds after launch. Covered by `menubar.rs` tests for the
+title, placement and age; the panel was exercised by hand (open, Escape, outside click, the
+icon's toggle, the right-click menu).
 
 Open: migrating the remaining surfaces (the settings page's toolbars / cards / controls, transcript inner content, the modal bodies' inner text, the remaining sub-10px / 17px+ type, and off-scale radii) onto the D11 tokens; drawn scrollbars (gpui 0.2.2 draws none); on-device scroll-perf measurement; stream veil + an explicit ≤8.3 Hz streaming commit pipeline; screen-reader labeling (gpui 0.2.2 exposes no accessibility tree); richer per-tool renderers (bash/thinking are dedicated, the rest generic).
 

@@ -4310,7 +4310,7 @@ fn quota_reset_hint(resets_at: i64, now_ms: i64) -> String {
 /// the normalized report carries (windows, balances, note, error) and names
 /// the provider by id only, never a bespoke label. `action` is the caller's
 /// hide/show toggle, dropped into the header's trailing edge.
-fn quota_provider_card(
+pub(super) fn quota_provider_card(
     app: &OrbitApp,
     report: &QuotaReport,
     theme: Theme,

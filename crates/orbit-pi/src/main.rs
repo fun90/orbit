@@ -80,6 +80,7 @@ mod i18n;
 mod issue_message;
 mod layout;
 mod main_window;
+mod menubar;
 mod mcp;
 mod mentions;
 mod mermaid;

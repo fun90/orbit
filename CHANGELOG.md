@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Usage in the menu bar (macOS).** The menu-bar icon now shows your
+  headline quota beside it (for example `62%`). Click it for a panel with
+  every connected provider's usage windows, reset countdowns and balances,
+  how long ago they were fetched, and a refresh button. It opens over any
+  app, even with Orbit's window closed. Right-click the icon for the old
+  Show Orbit / New task / Quit menu.
+
 - **Usage for every provider account.** Extra accounts of a provider (for
   example a second Claude or ChatGPT sign-in) now show their own usage in the
   top-bar usage popover, the pill and the account's provider row, instead of
