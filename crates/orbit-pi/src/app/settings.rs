@@ -5176,7 +5176,7 @@ impl OrbitApp {
                 );
             }
             div()
-                .bg(theme.code_bg)
+                .bg(theme.page_fill(theme.code_bg))
                 .rounded(panel::RADIUS.px(&theme))
                 .px(DynamicSpacing::Base12.px(&theme))
                 .py(DynamicSpacing::Base08.px(&theme))

@@ -5365,7 +5365,10 @@ impl OrbitApp {
                             .rounded(panel::RADIUS.px(&theme))
                             .border_1()
                             .border_color(theme.hairline())
-                            .bg(theme.background)
+                            // A well on the tray's glass: its own contrast
+                            // floor where the tray frosts, `background` where
+                            // it does not.
+                            .bg(theme.inspector_well(theme.background))
                             .overflow_hidden()
                             .flex()
                             .flex_col()

@@ -11108,16 +11108,17 @@ fn render_mermaid_block(
 }
 
 /// The card a code block (and a Mermaid diagram) sits on. Where the
-/// transcript's inspector glass frosts, it is that glass — the code well's
-/// contrast-floored fill over a blurred backdrop, as a tool card's terminal
-/// plane is — so code reads over a wallpaper without an opaque slab. Where it
-/// does not (light palettes, Reduce Transparency, Increase Contrast, no
-/// backdrop pass) it stays the opaque `code_bg` card with its hairline.
+/// transcript's inspector glass frosts, it is the same glass as every other
+/// transcript card — [`frosted_transcript_fill`] over a blurred backdrop, no
+/// outline — so a fenced block reads as one of the cards around it rather
+/// than a denser code-well slab. Where it does not (light palettes, Reduce
+/// Transparency, Increase Contrast, no backdrop pass) it stays the opaque
+/// `code_bg` card with its hairline.
 fn code_block_surface(el: gpui::Div, theme: Theme) -> gpui::Div {
-    if let Some(fill) = theme.on_page_glass_code_card(theme.code_bg) {
-        el.inspector_card(&theme, fill)
-    } else if theme.floating_glass_sigma().is_some() {
-        el.inspector_card(&theme, theme.inspector_well(theme.code_bg))
+    if theme.on_page_glass_fill(theme.surface_secondary).is_some()
+        || theme.floating_glass_sigma().is_some()
+    {
+        el.inspector_card(&theme, frosted_transcript_fill(theme))
     } else {
         el.rounded(panel::RADIUS.px(&theme))
             .border_1()
@@ -11924,7 +11925,7 @@ mod tests {
     }
 
     /// A code block frosts exactly where the inspector glass does, on the
-    /// code well's contrast-floored fill; elsewhere it is the opaque card.
+    /// transcript cards' own tint; elsewhere it is the opaque card.
     #[test]
     fn code_blocks_frost_with_the_inspector_glass() {
         for base in [Theme::dark(), Theme::light()] {
@@ -11940,7 +11941,7 @@ mod tests {
                 if theme.floating_glass_sigma().is_some() {
                     assert_eq!(
                         style.background,
-                        Some(theme.inspector_well(theme.code_bg).into())
+                        Some(frosted_transcript_fill(theme).into())
                     );
                     assert_ne!(style.border_color, Some(theme.hairline()));
                 } else {

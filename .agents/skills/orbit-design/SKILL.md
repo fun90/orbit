@@ -367,9 +367,9 @@ wallpaper contract decides; with none, dark palettes on a renderer with a
 backdrop pass frost, and light palettes, Reduce Transparency and Increase
 Contrast keep the opaque card. Build it only through the shared helpers:
 `SurfaceExt::inspector_card` for a transcript card (a Markdown code block or
-Mermaid diagram takes it through `code_block_surface`, on the code well's
-`inspector_well(code_bg)` fill, and keeps its opaque hairline card where glass
-is off; a Markdown table takes it through `table_surface`, on the
+Mermaid diagram takes it through `code_block_surface`, on the transcript
+card tint (`frosted_transcript_fill`, the same glass as the cards around it),
+and keeps its opaque `code_bg` hairline card where glass is off; a Markdown table takes it through `table_surface`, on the
 transcript card tint, and keeps its clear hairline card where glass is off,
 its header wash rounded to `inspector_inner_radius`; fill otherwise from
 `frosted_transcript_fill` → `Theme::inspector_fill`), `SurfaceExt::dock_card`
