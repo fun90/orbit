@@ -72,11 +72,9 @@ const QUOTA_POPOVER_MAX_H: f32 = 460.;
 /// How much a hidden provider card is dimmed inside the popover's "Hidden"
 /// group: present and readable, but visibly out of the active list.
 const HIDDEN_CARD_DIM: f32 = 0.6;
-/// The session-details dock's card width, and the horizontal room its card
-/// gutters take: [`panel::gutter`] beside the chat column and again at the
-/// window's right edge (6px each at the default density), like the Explorer.
-pub(super) const SESSION_DETAILS_W: f32 = 320.;
-pub(super) const SESSION_DETAILS_GUTTER: f32 = 12.;
+/// The session-details dock's width: a flat pane flush with the chat column
+/// and the window's right edge, like the Explorer.
+pub(super) const SESSION_DETAILS_W: f32 = 332.;
 /// The details card's header row, matching the Explorer's header height.
 pub(super) const SESSION_DETAILS_HEADER_H: f32 = 40.;
 /// One inspector row in the details panel (a minimum: rows grow with the UI
@@ -2812,20 +2810,15 @@ impl OrbitApp {
             .children(identifiers)
             .child(div().flex_none().h(DynamicSpacing::Base08.px(&theme)));
 
-        // The dock reads as a rounded card beside the chat, like the Explorer:
-        // the card gutter beside the chat, at the window's right edge and at
-        // its bottom, then a flat surface with a hairline — glass over a
-        // full-window wallpaper, like the pages.
-        let gutter = crate::theme::tokens::panel::gutter(&theme);
+        // A flat dock like the Explorer: flush with the window's edges and
+        // the chat, a hairline on its leading edge, glass over a full-window
+        // wallpaper like the pages.
         div()
             .id("session-details-panel")
             .debug_selector(|| "session-details-panel".into())
             .flex_none()
-            .w(px(SESSION_DETAILS_GUTTER + SESSION_DETAILS_W))
+            .w(px(SESSION_DETAILS_W))
             .h_full()
-            .pl(gutter)
-            .pr(gutter)
-            .pb(gutter)
             .flex()
             .flex_col()
             .min_h_0()
@@ -2839,6 +2832,7 @@ impl OrbitApp {
                     .overflow_hidden()
                     .dock_card(
                         &theme,
+                        crate::ui::style::surface::PaneEdge::Leading,
                         div()
                             .size_full()
                             .flex()

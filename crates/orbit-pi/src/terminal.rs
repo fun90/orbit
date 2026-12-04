@@ -60,6 +60,7 @@ use crate::theme::{self, Theme};
 use crate::ui::button::IconButton;
 use crate::ui::prelude::{icon, nerd_font_family, refresh_glyph, TipExt};
 use crate::ui::resize::{resize_handle, ResizeAxis, ResizeLook};
+use crate::ui::style::surface::SurfaceExt;
 use crate::ui::tab::{tab_strip, Tab};
 
 /// Emulator grid bounds, clamped so a collapsing panel never asks the PTY for
@@ -857,6 +858,11 @@ pub(crate) fn encode_key(keystroke: &Keystroke, mode: TermMode) -> Option<Vec<u8
     let special: Option<Vec<u8>> = match key {
         "enter" => Some(vec![b'\r']),
         "backspace" => Some(vec![0x7f]),
+        // Windows GPUI delivers the space bar as the named key "space" with no
+        // `key_char`, so it never reaches the text path below and the terminal
+        // swallows every space typed. Ctrl+Space maps to NUL, matching
+        // `control_byte(" ")` on platforms that report the character directly.
+        "space" => Some(vec![if modifiers.control { 0 } else { b' ' }]),
         "tab" if modifiers.shift => Some(b"\x1b[Z".to_vec()),
         "tab" => Some(vec![b'\t']),
         "escape" => Some(vec![0x1b]),
@@ -1379,7 +1385,6 @@ impl Render for TerminalView {
         let theme = *theme::get(cx);
         let font = terminal_font(cx);
 
-        let background = Palette::from_theme(&theme).background;
         let focused = self.focus_handle.is_focused(window);
         // Mirrored for `poll`: an unfocused grid shows a static hollow cursor,
         // so there is no reason to spend a frame every 500 ms on it.
@@ -1398,7 +1403,9 @@ impl Render for TerminalView {
             .relative()
             .size_full()
             .overflow_hidden()
-            .bg(background)
+            // No fill of its own: the panel paints the shell's plane (clear
+            // under glass, the code background otherwise), so the grid never
+            // lays a second opaque slab over the frost.
             .cursor(CursorStyle::IBeam)
             // Breathing room so glyphs never touch the panel's borders; the
             // canvas (and therefore mouse mapping) is inset by exactly this.
@@ -2247,27 +2254,25 @@ impl Render for TerminalPanel {
         // the height it is given instead of its docked strip and drops the
         // splitter (there is nothing below it to resize against).
         let page = self.full_width;
-        let mut panel = div()
-            .id("terminal-panel")
-            .debug_selector(|| "terminal-panel".into())
-            .relative()
-            .w_full()
-            .bg(theme.code_bg)
+        // The shell's own plane. Under glass it is clear, so the frame's frost
+        // and tint show through the grid; cells with a colour of their own
+        // still paint it. Everywhere else it is the opaque code background.
+        let glass = if page {
+            theme.page_glass()
+        } else {
+            theme.dock_glass()
+        };
+        let canvas = if glass {
+            gpui::transparent_black()
+        } else {
+            theme.code_bg
+        };
+        let content = div()
+            .size_full()
             .flex()
             .flex_col()
             .min_h_0()
-            .on_mouse_down(MouseButton::Left, cx.listener(Self::on_panel_mouse_down));
-        panel = if page {
-            panel.flex_1().h_full()
-        } else {
-            panel
-                .flex_none()
-                .h(self.height)
-                .border_t_1()
-                .border_color(theme.hairline())
-        };
-        panel
-            .children((!page).then(|| self.splitter(theme)))
+            .bg(canvas)
             .child(self.header(theme, cx))
             .child(
                 div()
@@ -2281,6 +2286,45 @@ impl Render for TerminalPanel {
                     // layout or a paint.
                     .children(active)
                     .children(self.exited_overlay(theme, cx)),
+            );
+        let panel = div()
+            .id("terminal-panel")
+            .debug_selector(|| "terminal-panel".into())
+            .relative()
+            .w_full()
+            .flex()
+            .flex_col()
+            .min_h_0()
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::on_panel_mouse_down));
+        if page {
+            // Expanded, the page's `feature_card` is the frame.
+            return panel.flex_1().h_full().child(content).into_any_element();
+        }
+        // Docked, the shell is a flat strip across the bottom of the chat
+        // column, flush with its edges like the sidebar and the docks: one
+        // hairline on top where it meets the chat, the splitter along it, and
+        // the docks' frame (`dock_card`) frosting what is behind under glass.
+        panel
+            .flex_none()
+            .h(self.height)
+            .child(
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .bg(theme.code_bg)
+                    .overflow_hidden()
+                    .dock_card(
+                        &theme,
+                        crate::ui::style::surface::PaneEdge::Top,
+                        div()
+                            .size_full()
+                            .flex()
+                            .flex_col()
+                            .min_h_0()
+                            .child(self.splitter(theme))
+                            .child(content),
+                    ),
             )
             .into_any_element()
     }
@@ -2342,6 +2386,19 @@ mod tests {
             Some(b"\x1bOA".to_vec())
         );
         assert_eq!(encode_key(&stroke("backspace"), mode), Some(vec![0x7f]));
+
+        // The space bar: Windows names it "space" with no `key_char`; other
+        // platforms report the character directly. Both must reach the PTY.
+        assert_eq!(encode_key(&stroke("space"), mode), Some(vec![b' ']));
+        let mut ctrl_space = stroke("space");
+        ctrl_space.modifiers.control = true;
+        assert_eq!(encode_key(&ctrl_space, mode), Some(vec![0]));
+        let mut meta_space = stroke("space");
+        meta_space.modifiers.alt = true;
+        assert_eq!(encode_key(&meta_space, mode), Some(vec![0x1b, b' ']));
+        let mut space_char = stroke(" ");
+        space_char.key_char = Some(" ".to_owned());
+        assert_eq!(encode_key(&space_char, mode), Some(vec![b' ']));
 
         // ctrl maps to the C0 control byte; alt prefixes meta.
         let mut control = stroke("c");

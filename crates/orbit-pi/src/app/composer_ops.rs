@@ -603,12 +603,16 @@ impl OrbitApp {
     /// pasted-text pill in one wrapped row. A tray holding more than one chip
     /// gains a count header with a Clear action; a lone chip needs no label,
     /// and its own remove control says everything else.
-    pub(super) fn attachments_row(&self, cx: &Context<Self>) -> Option<AnyElement> {
+    ///
+    /// `theme` is the composer's own material scoped as a floating layer
+    /// (`for_composer(..).for_floating()`), as for the quote cards: the chips
+    /// sit inside the frosted composer, so `FileChip`'s `control_face` resolves
+    /// to a wash on that glass rather than an opaque slab.
+    pub(super) fn attachments_row(&self, theme: Theme, cx: &Context<Self>) -> Option<AnyElement> {
         let total = self.attachment_slots_used();
         if total == 0 {
             return None;
         }
-        let theme = *theme::get(cx);
         let mut tray = div()
             .id("attachments")
             .debug_selector(|| "attachments-row".to_string())

@@ -700,6 +700,15 @@ pub struct OrbitApp {
     git_accounts_loading: bool,
     git_accounts_generation: u64,
     gh_latest: GhUpdateStatus,
+    /// Settings → Git Accounts → This repository: the identity form,
+    /// seeded from the repository's own config on every snapshot.
+    git_identity_name: Entity<ComposerInput>,
+    git_identity_email: Entity<ComposerInput>,
+    _git_identity_subs: [Subscription; 2],
+    /// A save / reset is running off-thread.
+    git_identity_busy: bool,
+    /// Why the last save / reset was refused, beside the form.
+    git_identity_error: Option<String>,
     /// Open dropdown on the settings surface (language / font sizes).
     settings_select: Option<SettingsSelect>,
     /// Filter text for the open settings dropdown.
@@ -770,6 +779,15 @@ pub struct OrbitApp {
     /// the transcript itself is the notification then. False when no window
     /// is open at all, so a run that settles then still notifies.
     window_active: bool,
+    /// Held while any session has a run in flight, so macOS does not nap the
+    /// app (and the pi processes it spawned) behind other windows.
+    run_activity: crate::run_activity::RunActivity,
+    /// A parked session had a run in flight on the last heartbeat.
+    background_busy: bool,
+    /// When a repaint that only advanced live clocks (the "Working for…"
+    /// timer, the sidebar's running rows) last went out. Behind another app
+    /// those repaints are held to [`events::LIVE_CLOCK_INTERVAL`].
+    live_clock_painted_at: Option<Instant>,
     /// Sessions whose last turn settled while the user was not reading them,
     /// and why. The sidebar marks each until the session is actually shown in
     /// a foreground window (issue #83). Memory-only on purpose: marking what
@@ -959,6 +977,12 @@ pub struct OrbitApp {
     clone_test_parent: Option<PathBuf>,
     clone_parent: Option<PathBuf>,
     clone_operation: Option<CloneOperation>,
+    /// The signed-in user's GitHub repositories, read through `gh` each time
+    /// the clone dialog opens; empty when `gh` is missing or signed out.
+    clone_repos: Vec<crate::gh::GhRepoEntry>,
+    clone_repos_task: Option<gpui::Task<()>>,
+    /// Re-renders the clone dialog's repository list as the URL is typed.
+    _clone_url_sub: Subscription,
     /// Create dialog: worktree name.
     worktree_name_input: Entity<ComposerInput>,
     /// Create dialog: new-branch name.
@@ -2278,19 +2302,13 @@ impl OrbitApp {
             })
         };
 
-        // Probe the runtime pieces we need (pi, node, git) so the setup page
-        // can show install commands when something is missing.
-        let deps = onboarding::check_dependencies();
-        // How pi was installed, derived from the launcher the probe already
-        // resolved — no extra `pi --version` spawn at startup.
-        let pi_install = {
-            let mut installation = crate::pi_install::detect_from_bin(onboarding::locate("pi"));
-            installation.version = deps
-                .iter()
-                .find(|dep| dep.bin == "pi")
-                .and_then(|dep| dep.version.clone());
-            installation
-        };
+        // Find the runtime pieces we need (pi, node, git) so the setup page
+        // can show install commands when something is missing. Their versions
+        // load off the UI thread right after (`load_dependency_versions`).
+        let deps = onboarding::locate_dependencies();
+        // How pi was installed, derived from the launcher the lookup already
+        // resolved; its version arrives with the others.
+        let pi_install = crate::pi_install::detect_from_bin(onboarding::locate("pi"));
         let host = platform::host();
 
         // Right side pane: Review (git diff).
@@ -2432,6 +2450,23 @@ impl OrbitApp {
             }
             cx.notify();
         });
+        let identity_input = |id: &'static str, placeholder: &'static str, cx: &mut Context<Self>| {
+            cx.new(|cx| {
+                ComposerInput::new(cx)
+                    .with_element_id(id)
+                    .with_placeholder_key(placeholder)
+                    .with_key_context("Composer Picker")
+                    .with_max_lines(1)
+                    .with_wrap(false)
+            })
+        };
+        let git_identity_name =
+            identity_input("git-identity-name", "git_accounts.local_name_placeholder", cx);
+        let git_identity_email =
+            identity_input("git-identity-email", "git_accounts.local_email_placeholder", cx);
+        // Typing changes whether Save is live.
+        let git_identity_subs = [&git_identity_name, &git_identity_email]
+            .map(|input| cx.observe(input, |_, _, cx| cx.notify()));
         // Create / rename / move dialog fields. The create dialog's start
         // point defaults to HEAD (empty input).
         let clone_url_input = cx.new(|cx| {
@@ -2441,6 +2476,11 @@ impl OrbitApp {
                 .with_key_context("Composer CloneDialog")
                 .with_max_lines(1)
                 .with_wrap(false)
+        });
+        let clone_url_sub = cx.observe(&clone_url_input, |this, _, cx| {
+            if matches!(this.worktree_dialog, Some(WorktreeDialog::Clone)) {
+                cx.notify();
+            }
         });
         let clone_name_input = cx.new(|cx| {
             ComposerInput::new(cx)
@@ -2644,6 +2684,11 @@ impl OrbitApp {
             git_accounts_loading: false,
             git_accounts_generation: 0,
             gh_latest: GhUpdateStatus::NotChecked,
+            git_identity_name,
+            git_identity_email,
+            _git_identity_subs: git_identity_subs,
+            git_identity_busy: false,
+            git_identity_error: None,
             settings_select: None,
             settings_filter,
             wallpaper_preset_focus: cx.focus_handle().tab_stop(true),
@@ -2675,6 +2720,9 @@ impl OrbitApp {
             notification_auth: notifications::DesktopAuth::Unknown,
             notification_auth_pending: false,
             window_active: true,
+            run_activity: Default::default(),
+            background_busy: false,
+            live_clock_painted_at: None,
             awaiting_review: HashMap::new(),
             activate_window_pending: false,
             _window_watchers: Vec::new(),
@@ -2754,6 +2802,9 @@ impl OrbitApp {
             clone_test_parent: None,
             clone_parent: None,
             clone_operation: None,
+            clone_repos: Vec::new(),
+            clone_repos_task: None,
+            _clone_url_sub: clone_url_sub,
             worktree_name_input: worktree_name_input.clone(),
             worktree_branch_input: worktree_branch_input.clone(),
             worktree_start_input: worktree_start_input.clone(),
@@ -3135,6 +3186,7 @@ impl OrbitApp {
         app.refresh_sidebar_branches(cx);
         // Check for a newer pi in the background; a newer release installs
         // itself through pi's own updater (see `pi_update_ui`).
+        app.load_dependency_versions(cx);
         app.check_pi_update_on_launch(cx);
         // Each remote host's sessions for the sidebar; a server that wants a
         // password waits for its group's refresh button.
@@ -3161,8 +3213,12 @@ impl OrbitApp {
     /// registration, so the field starts truthful.
     pub(crate) fn watch_window_activation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.window_active = window.is_window_active();
+        theme::set_window_frontmost(self.window_active);
         let activation = cx.observe_window_activation(window, |app, window, cx| {
             app.window_active = window.is_window_active();
+            // Live-state loops hold still behind another app (and resume on
+            // the repaint below when the window comes back).
+            theme::set_window_frontmost(app.window_active);
             app.sidebar_shortcut_hints =
                 app.window_active && sidebar::show_session_shortcuts(window.modifiers());
             cx.notify();
@@ -3302,6 +3358,11 @@ impl OrbitApp {
             })
             .cloned()
             .collect();
+        // A remote session's RPC path and title belong to its host, even
+        // when that path happens to match a file in the local store.
+        if self.remote.is_some() {
+            return listed;
+        }
         // An explicit rename lives in memory until the next disk scan; keep
         // the open row in step with the header so the sidebar doesn't lag.
         if let Some(name) = self
@@ -3654,6 +3715,7 @@ enum SideRow {
         name: String,
         count: usize,
         collapsed: bool,
+        status_only: bool,
         status: remote_sessions_ui::RemoteListStatus,
     },
     /// A session on a remote host; opening it resumes it there.
@@ -4798,6 +4860,7 @@ enum SettingsSelect {
 // wiring. Rendering and feature-specific logic live in child modules; they
 // are descendants of `app`, so they reach private fields/methods directly.
 mod annotations;
+mod file_menu;
 mod ask;
 mod auth_prompt;
 mod bug_report_ui;

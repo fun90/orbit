@@ -87,6 +87,21 @@ fn frosted_transcript_fill(theme: Theme) -> Hsla {
     }
 }
 
+/// The reader's message bubble: the same inspector glass as the transcript's
+/// cards, tinted from `surface_elevated` so a sent message still reads as the
+/// reader's own raised plane. On a full-window wallpaper the chat column is
+/// already glass, so it adds only the frost and a light lift
+/// ([`Theme::on_page_glass_fill`]); elsewhere it is [`Theme::inspector_fill`]
+/// — the contrast-floored tint wherever dark palettes frost the bare
+/// workbench, the wallpaper's card tint over a picture, and the opaque
+/// `surface_elevated` where nothing frosts (light palettes, Reduce
+/// Transparency, Increase Contrast, no backdrop pass).
+fn user_bubble_fill(theme: Theme) -> Hsla {
+    theme
+        .on_page_glass_fill(theme.surface_elevated)
+        .unwrap_or_else(|| theme.inspector_fill(theme.surface_elevated))
+}
+
 /// The code well inside a transcript card (a tool call's arguments and
 /// output): [`Theme::on_page_glass_well`] on a full-window wallpaper, so an
 /// open tool card is the same glass as every other card, and the
@@ -123,6 +138,22 @@ pub(crate) type ResponseExporter = Rc<dyn Fn(String, bool, usize, &mut Window, &
 /// menu's Quote in Composer disabled.
 pub(crate) type QuoteOpener =
     Rc<dyn Fn(crate::annotation::Quote, crate::annotation::QuoteSource, &mut Window, &mut App)>;
+
+/// What the text menu can do with a file path written in the transcript
+/// (issue #199).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FileAction {
+    Open,
+    Reveal,
+    CopyPath,
+    SaveAs,
+}
+
+/// Runs a [`FileAction`] on a path as written in the transcript (cleaned by
+/// [`crate::path_ref::candidate`], not yet resolved). The app resolves it
+/// against the session's folder and does the file work off the UI thread.
+/// `None` (a remote session, tests) leaves the file items out of the menu.
+pub(crate) type FileOpener = Rc<dyn Fn(String, FileAction, &mut Window, &mut App)>;
 
 /// The transcript content column's max width.
 /// Normal message content keeps this centered measure. Assistant tables
@@ -495,7 +526,7 @@ struct TextMenu {
     focus: gpui::FocusHandle,
     /// What held focus when the menu opened; every close hands it back.
     restore: Option<gpui::FocusHandle>,
-    /// The keyboard cursor over [`TextMenuItem::ALL`], painted only once a key
+    /// The keyboard cursor over [`TextMenu::items`], painted only once a key
     /// has moved it (a pointer-opened menu stays quiet).
     highlight: crate::ui::menu::MenuState,
     keyed: bool,
@@ -503,6 +534,15 @@ struct TextMenu {
     /// cannot change while the menu is open.
     quote_source: Option<crate::annotation::QuoteSource>,
     kind: TextMenuKind,
+    /// The file path the menu was opened on (the one under the pointer, or a
+    /// selection that is one), captured on open. `None` hides the file items.
+    file: Option<String>,
+}
+
+impl TextMenu {
+    fn items(&self) -> &'static [TextMenuItem] {
+        TextMenuItem::items(self.file.is_some())
+    }
 }
 
 /// Open the text menu at the selection's end from the keyboard (Shift+F10),
@@ -539,8 +579,9 @@ pub(crate) fn open_selection_menu_from_keyboard(
         return false;
     };
     menu.keyed = true;
+    let items = menu.items();
     menu.highlight
-        .first(TextMenuItem::ALL.len(), |ix| TextMenuItem::ALL[ix].enabled(true, can_quote));
+        .first(items.len(), |ix| items[ix].enabled(true, can_quote));
     window.focus(&focus);
     state.borrow_mut().menu = Some(menu);
     window.refresh();
@@ -589,6 +630,7 @@ pub(crate) fn test_open_toolbar(state: &TextSelectionState, text: &str, cx: &mut
         keyed: false,
         quote_source: None,
         kind: TextMenuKind::Toolbar,
+        file: None,
     });
 }
 
@@ -618,7 +660,7 @@ fn selection_menu(
     focus: gpui::FocusHandle,
     restore: Option<gpui::FocusHandle>,
 ) -> Option<TextMenu> {
-    state.selected_text()?;
+    let selected = state.selected_text()?;
     let message = messages.get(state.selected_message_ix()?)?;
     Some(TextMenu {
         position,
@@ -629,6 +671,7 @@ fn selection_menu(
         keyed: false,
         quote_source: Some(quote_source(message)),
         kind,
+        file: state.file_in_selection(&selected),
     })
 }
 
@@ -668,21 +711,60 @@ fn open_selection_toolbar(
 /// The text menu's actions, top to bottom: one list for pointer and keyboard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TextMenuItem {
+    OpenFile,
+    RevealFile,
+    CopyPath,
+    SaveFileAs,
     QuoteSelection,
     CopySelection,
     CopyMessage,
 }
 
 impl TextMenuItem {
-    const ALL: [Self; 3] = [Self::QuoteSelection, Self::CopySelection, Self::CopyMessage];
+    const TEXT: [Self; 3] = [Self::QuoteSelection, Self::CopySelection, Self::CopyMessage];
+    /// A menu opened on a file path leads with what can be done to the file.
+    const WITH_FILE: [Self; 7] = [
+        Self::OpenFile,
+        Self::RevealFile,
+        Self::CopyPath,
+        Self::SaveFileAs,
+        Self::QuoteSelection,
+        Self::CopySelection,
+        Self::CopyMessage,
+    ];
+    /// How many leading entries act on the file; a rule follows them.
+    const FILE_ITEMS: usize = 4;
+
+    fn items(file: bool) -> &'static [Self] {
+        if file {
+            &Self::WITH_FILE
+        } else {
+            &Self::TEXT
+        }
+    }
+
+    fn file_action(self) -> Option<FileAction> {
+        match self {
+            Self::OpenFile => Some(FileAction::Open),
+            Self::RevealFile => Some(FileAction::Reveal),
+            Self::CopyPath => Some(FileAction::CopyPath),
+            Self::SaveFileAs => Some(FileAction::SaveAs),
+            _ => None,
+        }
+    }
 
     /// The selection items only act while there is a selection; quoting also
-    /// needs a composer to quote into.
+    /// needs a composer to quote into. A file item is only listed when the
+    /// menu has a path, so it can always act.
     fn enabled(self, has_selection: bool, can_quote: bool) -> bool {
         match self {
             Self::QuoteSelection => has_selection && can_quote,
             Self::CopySelection => has_selection,
-            Self::CopyMessage => true,
+            Self::CopyMessage
+            | Self::OpenFile
+            | Self::RevealFile
+            | Self::CopyPath
+            | Self::SaveFileAs => true,
         }
     }
 }
@@ -703,6 +785,21 @@ fn run_text_menu_item(
     window: &mut Window,
     cx: &mut App,
 ) {
+    if let Some(action) = item.file_action() {
+        let target = {
+            let state = state.borrow();
+            state
+                .menu
+                .as_ref()
+                .and_then(|menu| menu.file.clone())
+                .zip(state.files.clone())
+        };
+        close_text_menu(state, window);
+        if let Some((path, files)) = target {
+            files(path, action, window, cx);
+        }
+        return;
+    }
     if item == TextMenuItem::QuoteSelection {
         let quote = {
             let state = state.borrow();
@@ -729,7 +826,11 @@ fn run_text_menu_item(
     let text = {
         let state = state.borrow();
         match item {
-            TextMenuItem::QuoteSelection => None,
+            TextMenuItem::QuoteSelection
+            | TextMenuItem::OpenFile
+            | TextMenuItem::RevealFile
+            | TextMenuItem::CopyPath
+            | TextMenuItem::SaveFileAs => None,
             TextMenuItem::CopySelection => state.selected_text(),
             TextMenuItem::CopyMessage => state.menu.as_ref().map(|menu| menu.message_text.clone()),
         }
@@ -749,12 +850,15 @@ fn text_menu_key(state: &TextSelectionState, key: &str, window: &mut Window, cx:
         close_text_menu(state, window);
         return;
     }
-    let (has_selection, can_quote) = {
+    let (has_selection, can_quote, items) = {
         let state = state.borrow();
-        (state.selected_text().is_some(), state.quote.is_some())
+        let Some(items) = state.menu.as_ref().map(TextMenu::items) else {
+            return;
+        };
+        (state.selected_text().is_some(), state.quote.is_some(), items)
     };
-    let enabled = |ix: usize| TextMenuItem::ALL[ix].enabled(has_selection, can_quote);
-    let len = TextMenuItem::ALL.len();
+    let enabled = |ix: usize| items[ix].enabled(has_selection, can_quote);
+    let len = items.len();
     let run = {
         let mut guard = state.borrow_mut();
         let Some(menu) = guard.menu.as_mut() else {
@@ -788,7 +892,7 @@ fn text_menu_key(state: &TextSelectionState, key: &str, window: &mut Window, cx:
                 .highlight
                 .selected(len)
                 .filter(|ix| enabled(*ix))
-                .map(|ix| TextMenuItem::ALL[ix]),
+                .map(|ix| items[ix]),
             _ => None,
         }
     };
@@ -824,6 +928,9 @@ pub(crate) struct TextSelection {
     /// Where Quote in Composer sends a selection; set by every transcript
     /// render from [`TranscriptView::quote`].
     quote: Option<QuoteOpener>,
+    /// Where the file items send a path; set by the app through
+    /// [`crate::transcript::Transcript::set_file_opener`].
+    pub(crate) files: Option<FileOpener>,
 }
 
 /// One text press remembered long enough to recognize a double- or triple-click.
@@ -854,6 +961,7 @@ impl TextSelection {
             menu: None,
             stream_fades: HashMap::new(),
             quote: None,
+            files: None,
         }
     }
 
@@ -1161,6 +1269,35 @@ impl TextSelection {
     pub(crate) fn clear(&mut self) {
         self.clear_selection();
         self.menu = None;
+    }
+
+    /// The file path written under `position`, when the app can act on files:
+    /// the path the pointer is on, or else a selection that is one path.
+    fn file_at(&self, position: gpui::Point<Pixels>) -> Option<String> {
+        self.files.as_ref()?;
+        let under_pointer = self
+            .blocks
+            .iter()
+            .position(|block| block.bounds.contains(&position))
+            .and_then(|_| self.hit(position))
+            .and_then(|(index, offset, _)| {
+                crate::path_ref::at(&self.blocks[index].text, offset)
+            });
+        under_pointer.or_else(|| {
+            self.selected_text()
+                .and_then(|selected| self.file_in_selection(&selected))
+        })
+    }
+
+    /// `selected` read as one file path (a selection may hold spaces a path
+    /// has), when the app can act on files. Several lines are not a path.
+    fn file_in_selection(&self, selected: &str) -> Option<String> {
+        self.files.as_ref()?;
+        let selected = selected.trim();
+        if selected.contains('\n') {
+            return None;
+        }
+        crate::path_ref::candidate(selected)
     }
 
     /// Message index of the block under `position` (context menu). A press in
@@ -1814,6 +1951,7 @@ fn register_text_selection(
                         .borrow()
                         .selected_message_ix()
                         .and_then(|ix| messages.borrow().get(ix).map(quote_source));
+                    let file = state.borrow().file_at(event.position);
                     window.focus(&focus);
                     state.borrow_mut().menu = Some(TextMenu {
                         position: event.position,
@@ -1824,6 +1962,7 @@ fn register_text_selection(
                         keyed: false,
                         quote_source,
                         kind: TextMenuKind::Context,
+                        file,
                     });
                     window.refresh();
                 }
@@ -1902,12 +2041,38 @@ fn text_selection_menu(menu: &TextMenu, state: TextSelectionState, theme: Theme)
         let state = state.borrow();
         (state.selected_text().is_some(), state.quote.is_some())
     };
+    let entries = menu.items();
     let highlighted = menu
         .keyed
-        .then(|| menu.highlight.selected(TextMenuItem::ALL.len()))
+        .then(|| menu.highlight.selected(entries.len()))
         .flatten();
-    let items = TextMenuItem::ALL.iter().enumerate().map(|(ix, item)| {
+    let file_items = if menu.file.is_some() {
+        TextMenuItem::FILE_ITEMS
+    } else {
+        0
+    };
+    let items = entries.iter().enumerate().flat_map(|(ix, item)| {
         let (id, icon_path, label) = match item {
+            TextMenuItem::OpenFile => (
+                "transcript-open-file",
+                "icons/arrow-up-right.svg",
+                tr!("transcript.open_file"),
+            ),
+            TextMenuItem::RevealFile => (
+                "transcript-reveal-file",
+                "icons/folder-open.svg",
+                tr!("transcript.reveal_file"),
+            ),
+            TextMenuItem::CopyPath => (
+                "transcript-copy-path",
+                "icons/file.svg",
+                tr!("transcript.copy_path"),
+            ),
+            TextMenuItem::SaveFileAs => (
+                "transcript-save-file-as",
+                "icons/arrow-down.svg",
+                tr!("transcript.save_file_as"),
+            ),
             TextMenuItem::QuoteSelection => (
                 "transcript-quote-selection",
                 "icons/compose.svg",
@@ -1926,7 +2091,7 @@ fn text_selection_menu(menu: &TextMenu, state: TextSelectionState, theme: Theme)
         };
         let item = *item;
         let run = state.clone();
-        selection_menu_item(
+        let entry = selection_menu_item(
             id,
             icon_path,
             label,
@@ -1937,7 +2102,12 @@ fn text_selection_menu(menu: &TextMenu, state: TextSelectionState, theme: Theme)
                 cx.stop_propagation();
                 run_text_menu_item(&run, item, window, cx);
             },
-        )
+        );
+        // A rule between what acts on the file and what acts on the text.
+        let rule = (file_items > 0 && ix + 1 == file_items).then(|| {
+            crate::ui::menu::context_menu_separator(&theme).into_any_element()
+        });
+        std::iter::once(entry).chain(rule)
     });
     let dismiss = state.clone();
     let keys = state.clone();
@@ -1975,6 +2145,7 @@ fn selection_menu_item(
     on_click: impl Fn(&mut Window, &mut App) + 'static,
 ) -> AnyElement {
     picker_entry(div().id(id), &theme)
+        .debug_selector(move || id.to_string())
         .h(picker::entry_height(&theme))
         .flex_none()
         // The keyboard cursor reads as the pointer's hover.
@@ -3174,11 +3345,11 @@ fn user_message_bubble(body: &str, theme: Theme, column_width: Option<Pixels>) -
             },
         )
         .max_w(px(USER_BUBBLE_MAX_WIDTH))
-        // Over wallpaper glass the reader's bubble is frosted like the cards
-        // beside it: the contrast-floored tint over a blurred backdrop, so the
-        // picture reads as a material and never as sharp detail under their
-        // text. Without glass it keeps the palette's opaque surface.
-        .edgeless_card(&theme, theme.surface_elevated)
+        // The reader's bubble is inspector glass, frosted exactly where the
+        // cards beside it frost (see `user_bubble_fill`), and like them it
+        // draws no outline: its transparent 1px border only carries the blur
+        // request and keeps a frosted and an opaque bubble the same size.
+        .inspector_card(&theme, user_bubble_fill(theme))
         .text_color(theme.text_primary)
         .px(DynamicSpacing::Base12.px(&theme))
         .py(DynamicSpacing::Base08.px(&theme))
@@ -4023,7 +4194,7 @@ fn render_thinking_body(
         },
         &theme,
     );
-    let thought_icon: AnyElement = if live && !theme.reduce_motion() {
+    let thought_icon: AnyElement = if live && !theme.loops_paused() {
         div()
             .flex_none()
             .child(badge)
@@ -4733,13 +4904,15 @@ fn render_subagent_card(
         .flex_col();
 
     let children_len = run.children.len();
-    // With one child the row already carries its count and clock, so the
-    // footer keeps only what the row cannot say — the cost — and is left out
-    // when there is none. Whatever ends the card owns its rounded bottom:
-    // GPUI clips to a rectangle, so a fill on the last element would
+    // With one child the row is the whole run: it carries the tokens and
+    // cost beside its count and clock, so the card stays one line and no
+    // footer is drawn. Only a run of several children gets a footer, for the
+    // totals no single row can say. Whatever ends the card owns its rounded
+    // bottom: GPUI clips to a rectangle, so a fill on the last element would
     // otherwise square off the card's corners.
     let several = children_len > 1;
-    let has_footer = several || run.usage().is_some();
+    let has_footer = several;
+    let usage = run.usage().map(|usage| subagent_usage_label(&usage));
     let strips = subagent_reason_lines(run);
     let rows_end_card = !open && !has_footer && strips.is_empty();
     for (ix, child) in run.children.iter().enumerate() {
@@ -4900,6 +5073,23 @@ fn render_subagent_card(
                 tr!("transcript_view.subagent_tools_other", count = child.tools)
             }
         });
+        // A lone child's usage is the run's: it rides on the row instead of
+        // opening a second line for it.
+        if !several {
+            if let Some(usage) = usage.clone() {
+                row = row.child(
+                    div()
+                        .debug_selector(move || {
+                            format!("subagent-row-usage-{}-{}-{ix}", key.0, key.1)
+                        })
+                        .flex_none()
+                        .font(crate::ui::style::text::num_font())
+                        .text_size(TextSize::Small.px(&theme))
+                        .text_color(theme.text_muted)
+                        .child(usage),
+                );
+            }
+        }
         row = row
             .child(metric(56., tools))
             .child(
@@ -4909,6 +5099,33 @@ fn render_subagent_card(
                 )
                 .debug_selector(move || format!("subagent-row-clock-{}-{}-{ix}", key.0, key.1)),
             )
+            // Open in Subagents: the child's log in the roomier right dock,
+            // one click from its row whether or not the card is open. Always
+            // shown, never hover-only; its click stops here so it does not
+            // also fold the card.
+            .when_some(dock_opener.clone(), |row, opener| {
+                let tab = crate::right_dock::SubagentTab {
+                    message_ix: key.0,
+                    tool_ix: key.1,
+                    child_ix: ix,
+                };
+                row.child(
+                    IconButton::new(
+                        ElementId::NamedInteger(
+                            "subagent-open-in-pane".into(),
+                            ((key.0 as u64) << 32) | ((key.1 as u64) << 16) | ix as u64,
+                        ),
+                        "icons/sidebar-toggle-right.svg",
+                    )
+                    .size(ButtonSize::Compact)
+                    .tip(tr!("transcript_view.subagent_open_in_pane"))
+                    .on_click(&theme, move |_, window, cx| {
+                        cx.stop_propagation();
+                        opener(tab, window, cx);
+                    })
+                    .debug_selector(move || format!("subagent-open-in-pane-{ix}")),
+                )
+            })
             // The row opens a log, so it says so the way every other
             // expandable activity row does.
             .child(disclosure_chevron(
@@ -5017,21 +5234,12 @@ fn render_subagent_card(
         ));
     }
     footer = footer.child(div().flex_1());
-    if let Some(usage) = run.usage() {
-        let mut label = format!(
-            "↑{} ↓{}",
-            crate::context_meter::format_tokens(usage.input),
-            crate::context_meter::format_tokens(usage.output)
-        );
-        if let Some(cost) = usage.cost.filter(|cost| *cost > 0.0) {
-            label.push_str(" · ");
-            label.push_str(&crate::context_meter::format_cost(cost));
-        }
+    if let Some(usage) = usage {
         footer = footer.child(
             div()
                 .flex_none()
                 .font(crate::ui::style::text::num_font())
-                .child(SharedString::from(label)),
+                .child(usage),
         );
     }
     if has_footer {
@@ -5046,12 +5254,26 @@ fn render_subagent_card(
                 key,
                 copied_sections,
                 theme,
-                dock_opener,
             ));
         }
     }
 
     card.into_any_element()
+}
+
+/// What a run spent, as one muted figure: `↑52.5K ↓522 · $0.06` (the cost
+/// only when pi reported one).
+fn subagent_usage_label(usage: &MessageUsage) -> SharedString {
+    let mut label = format!(
+        "↑{} ↓{}",
+        crate::context_meter::format_tokens(usage.input),
+        crate::context_meter::format_tokens(usage.output)
+    );
+    if let Some(cost) = usage.cost.filter(|cost| *cost > 0.0) {
+        label.push_str(" · ");
+        label.push_str(&crate::context_meter::format_cost(cost));
+    }
+    label.into()
 }
 
 /// The step log's verb column width, before UI scaling: the compact 68px fits
@@ -5670,7 +5892,6 @@ fn render_subagent_detail(
     key: (usize, usize),
     copied_sections: CopiedSections,
     theme: Theme,
-    dock_opener: Option<DockOpener>,
 ) -> impl IntoElement {
     let mut body = div()
         .w_full()
@@ -5686,31 +5907,6 @@ fn render_subagent_detail(
     let Some(child) = run.children.get(child_ix) else {
         return body;
     };
-    // On the card, the log can move to the right pane: roomier to read
-    // while the conversation keeps going on the left.
-    if let Some(opener) = dock_opener {
-        let tab = crate::right_dock::SubagentTab {
-            message_ix: key.0,
-            tool_ix: key.1,
-            child_ix,
-        };
-        body = body.child(
-            div().w_full().flex().justify_end().child(
-                Button::keyed(
-                    ElementId::NamedInteger(
-                        "subagent-open-in-pane".into(),
-                        ((key.0 as u64) << 32) | ((key.1 as u64) << 16) | child_ix as u64,
-                    ),
-                    ButtonVariant::Ghost,
-                )
-                .size(ButtonSize::Compact)
-                .icon("icons/sidebar-toggle-right.svg")
-                .label(tr!("transcript_view.subagent_open_in_pane"))
-                .on_click(&theme, move |_, window, cx| opener(tab, window, cx))
-                .debug_selector(move || format!("subagent-open-in-pane-{}", child_ix)),
-            ),
-        );
-    }
     let quiet_line = |text: String| {
         div()
             .w_full()
@@ -8199,7 +8395,7 @@ fn render_working_indicator(
     // The live label carries the sidebar's running-session shimmer — the same
     // accent band sweeping across the ink. Reduce-motion keeps the accent
     // signal without the perpetual sweep.
-    let label_el: AnyElement = if theme.reduce_motion() {
+    let label_el: AnyElement = if theme.loops_paused() {
         div()
             .min_w_0()
             .truncate()
@@ -9852,15 +10048,57 @@ thread_local! {
         RefCell::new(HashMap::new());
 }
 
+/// The parse caches' key: the text's full 64-bit hash.
+fn text_key(text: &str) -> u64 {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    std::hash::Hash::hash(text, &mut hasher);
+    std::hash::Hasher::finish(&hasher)
+}
+
+thread_local! {
+    /// The newest parse of each live (still streaming) prose block, one slot
+    /// per position in the transcript. A streaming reply has new text on
+    /// nearly every frame; keyed by content in [`BLOCK_PARSE_CACHE`], each of
+    /// those versions took an entry and the full cache was emptied every 64 of
+    /// them — about once a second — evicting every settled message on screen
+    /// with it. A slot replaces itself instead, so settled parses stay cached
+    /// and a live block reparses only on a frame whose text actually moved.
+    static LIVE_PARSE_SLOTS: RefCell<LiveParseSlots> = RefCell::new(HashMap::new());
+}
+
+/// One live slot per `(row, block namespace)`: the text's key and its parse.
+type LiveParseSlots = HashMap<(usize, u64), (u64, Rc<Vec<Block>>)>;
+
+/// Live slots kept at most. A run has a handful of live blocks; the cap only
+/// bounds slots left behind by rows that settled or were rebuilt.
+const LIVE_PARSE_SLOT_CAP: usize = 32;
+
+/// Parse a live prose block through its position's slot (see
+/// [`LIVE_PARSE_SLOTS`]).
+fn parse_blocks_live(slot: (usize, u64), text: &str) -> Rc<Vec<Block>> {
+    let key = text_key(text);
+    LIVE_PARSE_SLOTS.with(|slots| {
+        if let Some((slot_key, blocks)) = slots.borrow().get(&slot) {
+            if *slot_key == key {
+                return blocks.clone();
+            }
+        }
+        let blocks = Rc::new(parse_blocks(text));
+        let mut slots = slots.borrow_mut();
+        if slots.len() >= LIVE_PARSE_SLOT_CAP && !slots.contains_key(&slot) {
+            slots.clear();
+        }
+        slots.insert(slot, (key, blocks.clone()));
+        blocks
+    })
+}
+
 /// Parse markdown into blocks, memoized by content. The cache is small and
 /// cleared when full — a stale-entry miss costs one reparse, never a wrong
-/// render (keyed by the text's full 64-bit hash).
+/// render (keyed by the text's full 64-bit hash). Text that is still
+/// streaming goes through [`parse_blocks_live`] instead.
 fn parse_blocks_cached(text: &str) -> Rc<Vec<Block>> {
-    let key = {
-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        std::hash::Hash::hash(text, &mut hasher);
-        std::hash::Hasher::finish(&hasher)
-    };
+    let key = text_key(text);
     BLOCK_PARSE_CACHE.with(|cache| {
         if let Some(hit) = cache.borrow().get(&key) {
             return hit.clone();
@@ -9906,7 +10144,11 @@ fn render_prose(
     scroller: MessageScrollerState,
     table_breakout: Option<TableBreakout>,
 ) -> impl IntoElement + use<> {
-    let blocks = parse_blocks_cached(text);
+    let blocks = if settled {
+        parse_blocks_cached(text)
+    } else {
+        parse_blocks_live((ix, id_namespace), text)
+    };
     let gaps: Vec<f32> = blocks
         .iter()
         .enumerate()
@@ -11226,6 +11468,10 @@ fn render_table(
             .flex_none()
             .flex()
             .bg(theme.overlay)
+            // The header wash reaches the card's top edge: round it
+            // concentric with the card so its square corners never cut
+            // through the card's arc (gpui clips children to a rectangle).
+            .rounded_t(inspector_inner_radius(&theme))
             .children((0..columns).map(|col| {
                 make_cell(
                     header.get(col).map(String::as_str).unwrap_or_default(),
@@ -11259,14 +11505,12 @@ fn render_table(
                 })),
         );
     }
-    div()
+    let frame = div()
         .w(px(table_width + 2.))
         .max_w_full()
         .min_w_0()
-        .overflow_hidden()
-        .rounded(panel::RADIUS.px(&theme))
-        .border_1()
-        .border_color(theme.hairline())
+        .overflow_hidden();
+    table_surface(frame, theme)
         .child(
             div()
                 .id(ElementId::NamedInteger(
@@ -11282,6 +11526,26 @@ fn render_table(
         )
         .into_any_element()
 }
+
+/// The card a Markdown table sits on. Where the transcript's inspector glass
+/// frosts, it is that glass — the same tint as a tool or summary card
+/// ([`frosted_transcript_fill`]) over a blurred backdrop, with no outline —
+/// so a table reads as one material with the cards around it instead of a
+/// bare outline over the wallpaper. Where it does not (light palettes,
+/// Reduce Transparency, Increase Contrast, no backdrop pass) it stays the
+/// clear card with its hairline, as before.
+fn table_surface(el: gpui::Div, theme: Theme) -> gpui::Div {
+    if theme.on_page_glass_fill(theme.surface_secondary).is_some()
+        || theme.floating_glass_sigma().is_some()
+    {
+        el.inspector_card(&theme, frosted_transcript_fill(theme))
+    } else {
+        el.rounded(panel::RADIUS.px(&theme))
+            .border_1()
+            .border_color(theme.hairline())
+    }
+}
+
 /// Footer stamp for the changed-files summary: `Today 1:15 PM`,
 /// `Yesterday 6:07 PM`, then a short date (`Sep 6`) once past yesterday.
 fn summary_time_label(millis: i64) -> String {
@@ -11816,11 +12080,10 @@ mod tests {
         }
     }
 
-    /// The reader's bubble and the tool card's terminal plane are glass only
-    /// while wallpaper glass actually frosts behind them; every other case
-    /// keeps the opaque palette surface.
+    /// A table frosts exactly where the transcript's cards do, on their
+    /// tint and with no outline; elsewhere it keeps the clear hairline card.
     #[test]
-    fn bubble_and_terminal_plane_go_glass_only_with_active_glass() {
+    fn tables_frost_with_the_inspector_glass() {
         for base in [Theme::dark(), Theme::light()] {
             for (active, glass) in [(false, false), (false, true), (true, false), (true, true)] {
                 let theme = base.with_wallpaper(theme::SurfaceTreatment {
@@ -11829,20 +12092,50 @@ mod tests {
                     card_alpha: 0.8,
                     ..theme::SurfaceTreatment::OPAQUE
                 });
-                let frosted = active && glass;
-                let (bubble, code) = if frosted {
-                    (
-                        theme.card_fill(theme.surface_elevated),
-                        theme.card_fill(theme.code_bg),
-                    )
+                let mut card = table_surface(div(), theme);
+                let style = card.style();
+                if let Some(sigma) = theme.floating_glass_sigma() {
+                    assert_eq!(
+                        style.background,
+                        Some(frosted_transcript_fill(theme).into())
+                    );
+                    assert_eq!(style.border_color, Some(gpui::backdrop_blur_marker(sigma)));
                 } else {
-                    (theme.surface_elevated, theme.code_bg)
-                };
-                assert_eq!(theme.glass_fill(theme.code_bg), code);
+                    assert_eq!(style.background, None);
+                    assert_eq!(style.border_color, Some(theme.hairline()));
+                }
+            }
+        }
+    }
+
+    /// The reader's bubble is the same material as the cards around it: it
+    /// frosts wherever an inspector card frosts — dark palettes over the bare
+    /// workbench included, not only under wallpaper glass — draws no outline,
+    /// and falls back to the opaque `surface_elevated` everywhere else.
+    #[test]
+    fn user_bubble_frosts_wherever_the_cards_do() {
+        for base in [Theme::dark(), Theme::light()] {
+            for (active, glass) in [(false, false), (false, true), (true, false), (true, true)] {
+                let theme = base.with_wallpaper(theme::SurfaceTreatment {
+                    active,
+                    glass,
+                    card_alpha: 0.8,
+                    ..theme::SurfaceTreatment::OPAQUE
+                });
+                let fill = user_bubble_fill(theme);
                 let mut row = user_message_bubble("hi", theme, None);
-                assert_eq!(row.style().background, Some(bubble.into()));
-                if frosted {
-                    assert!(bubble.a < 1.0, "the bubble lets the frost through");
+                let style = row.style();
+                assert_eq!(style.background, Some(fill.into()));
+                assert_ne!(style.border_color, Some(theme.hairline()), "no outline");
+                match theme.floating_glass_sigma() {
+                    Some(sigma) => {
+                        assert_eq!(style.border_color, Some(gpui::backdrop_blur_marker(sigma)));
+                        assert!(fill.a < 1.0, "the bubble lets the frost through");
+                    }
+                    None => {
+                        assert_eq!(style.border_color, Some(gpui::transparent_black()));
+                        assert_eq!(fill, theme.surface_elevated, "opaque where nothing frosts");
+                    }
                 }
             }
         }
@@ -13717,10 +14010,11 @@ mod tests {
                 keyed: false,
                 quote_source: Some(QuoteSource::User),
                 kind: TextMenuKind::Context,
+                file: None,
             });
             text_menu_key(&selection, "down", window, cx);
             let menu = selection.borrow().menu.clone().expect("still open");
-            assert_eq!(menu.highlight.selected(TextMenuItem::ALL.len()), Some(0));
+            assert_eq!(menu.highlight.selected(TextMenuItem::TEXT.len()), Some(0));
             text_menu_key(&selection, "enter", window, cx);
         });
         assert!(selection.borrow().menu.is_none());
@@ -13737,7 +14031,7 @@ mod tests {
         assert!(TextMenuItem::QuoteSelection.enabled(true, true));
         assert!(!TextMenuItem::QuoteSelection.enabled(true, false));
         assert!(!TextMenuItem::QuoteSelection.enabled(false, true));
-        assert_eq!(TextMenuItem::ALL[0], TextMenuItem::QuoteSelection);
+        assert_eq!(TextMenuItem::TEXT[0], TextMenuItem::QuoteSelection);
     }
 
     /// A quote is the rendered text, not its Markdown source: selecting over
@@ -13787,6 +14081,7 @@ mod tests {
                 keyed: false,
                 quote_source: None,
                 kind: TextMenuKind::Context,
+                file: None,
             });
             opener
         });
@@ -13798,13 +14093,13 @@ mod tests {
             text_menu_key(&selection, "down", window, cx);
             let menu = selection.borrow().menu.clone().expect("still open");
             assert_eq!(
-                menu.highlight.selected(TextMenuItem::ALL.len()),
+                menu.highlight.selected(TextMenuItem::TEXT.len()),
                 Some(2),
                 "Quote and Copy Selection are disabled without a selection"
             );
             text_menu_key(&selection, "up", window, cx);
             let menu = selection.borrow().menu.clone().expect("still open");
-            assert_eq!(menu.highlight.selected(TextMenuItem::ALL.len()), Some(2));
+            assert_eq!(menu.highlight.selected(TextMenuItem::TEXT.len()), Some(2));
             text_menu_key(&selection, "enter", window, cx);
         });
         assert!(
@@ -14099,6 +14394,25 @@ mod tests {
         ));
         // A settled row is never live.
         assert!(!activity_group_is_live(false, 1, &[work("reasoning")]));
+    }
+
+    #[test]
+    fn a_streaming_block_keeps_settled_parses_cached() {
+        let settled = parse_blocks_cached("# Settled\n\nkept\n");
+        // Far more live versions than the content cache holds.
+        let mut text = String::from("Streaming");
+        for _ in 0..200 {
+            text.push_str(" more");
+            parse_blocks_live((7, 4096), &text);
+        }
+        assert!(
+            Rc::ptr_eq(&settled, &parse_blocks_cached("# Settled\n\nkept\n")),
+            "live versions must not evict a settled parse"
+        );
+        // An unchanged live frame reuses its slot instead of reparsing.
+        let first = parse_blocks_live((7, 4096), &text);
+        assert!(Rc::ptr_eq(&first, &parse_blocks_live((7, 4096), &text)));
+        assert_eq!(LIVE_PARSE_SLOTS.with(|slots| slots.borrow().len()), 1);
     }
 
     #[test]
@@ -14505,12 +14819,14 @@ mod tests {
         );
     }
 
-    /// A delegated child's log on its card offers "Open in side pane", and
-    /// the click hands the app exactly that child's tab key.
+    /// Each child's row carries "Open in Subagents" on its own line, the
+    /// click hands the app exactly that child's tab key, and it does not
+    /// also fold the card open.
     #[gpui::test]
-    fn a_childs_log_opens_in_the_side_pane(cx: &mut gpui::TestAppContext) {
+    fn a_childs_row_opens_it_in_the_subagents_dock(cx: &mut gpui::TestAppContext) {
         struct DetailView {
             opened: Rc<RefCell<Vec<crate::right_dock::SubagentTab>>>,
+            expanded: ExpandedTools,
         }
         impl gpui::Render for DetailView {
             fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
@@ -14537,26 +14853,40 @@ mod tests {
                 let run = crate::subagent::SubagentRun::from_tool(&tool).unwrap();
                 let opened = self.opened.clone();
                 let opener: DockOpener = Rc::new(move |tab, _, _| opened.borrow_mut().push(tab));
-                div().w(px(600.)).child(render_subagent_detail(
+                // A closed card: the control is on each child's row, so it
+                // needs no open log to be reached.
+                div().w(px(600.)).child(render_subagent_card(
                     &run,
-                    1,
-                    (2, 3),
-                    Rc::new(RefCell::new(HashMap::new())),
+                    false,
                     theme::Theme::for_id(theme::ThemeId::Orbit),
+                    (2, 3),
+                    false,
+                    self.expanded.clone(),
+                    Rc::new(RefCell::new(HashMap::new())),
+                    Rc::new(RefCell::new(HashMap::new())),
+                    MessageScrollerState::new(4),
                     Some(opener),
                 ))
             }
         }
         cx.update(|cx| cx.set_global(theme::Theme::for_id(theme::ThemeId::Orbit)));
         let opened = Rc::new(RefCell::new(Vec::new()));
+        let expanded: ExpandedTools = Rc::new(RefCell::new(HashSet::new()));
         let (_view, cx) = cx.add_window_view(|_, _| DetailView {
             opened: opened.clone(),
+            expanded: expanded.clone(),
         });
         cx.run_until_parked();
         let button = cx
             .debug_bounds("subagent-open-in-pane-1")
-            .expect("the button is on the second child's log");
+            .expect("the button is on the second child's row");
+        let row = cx.debug_bounds("subagent-row-2-3-1").expect("the second row");
+        assert!(
+            button.top() >= row.top() && button.bottom() <= row.bottom(),
+            "the control sits on the row's own line"
+        );
         cx.simulate_click(button.center(), gpui::Modifiers::none());
+        assert!(expanded.borrow().is_empty(), "opening the dock does not fold the card");
         assert_eq!(
             opened.borrow().as_slice(),
             &[crate::right_dock::SubagentTab {
@@ -14830,20 +15160,22 @@ mod tests {
         assert_eq!(format_kib(SUBAGENT_PARENT_REPORT_BYTES + 1), "5 KiB");
     }
 
-    /// One child's row already shows its count and clock: the footer is only
-    /// drawn for what the row cannot say, the cost.
+    /// One child is one line: its tokens and cost ride on the row beside its
+    /// count and clock, and no footer is drawn under it.
     #[gpui::test]
-    fn a_single_childs_footer_only_carries_the_cost(cx: &mut gpui::TestAppContext) {
+    fn a_single_child_keeps_its_usage_on_the_row(cx: &mut gpui::TestAppContext) {
         let child = serde_json::json!({
             "agent": "scout", "status": "done", "tools": 3,
-            "startedAt": 1_000, "endedAt": 9_000
+            "startedAt": 1_000, "endedAt": 9_000,
+            "usage": {"input": 52_500, "output": 522, "cost": 0.06}
         });
-        let [footer] = subagent_paints(
+        let [footer, usage] = subagent_paints(
             cx,
             serde_json::json!({"orbit": "subagent/1", "mode": "single", "children": [child]}),
-            ["subagent-footer"],
+            ["subagent-footer", "subagent-row-usage-0-0-0"],
         );
-        assert!(!footer, "no cost: the row is the whole card");
+        assert!(!footer, "the row is the whole card");
+        assert!(usage, "the cost moved onto the row");
     }
 
     /// A parallel run reads as a table: the clock column lines up even when
@@ -17226,6 +17558,62 @@ mod tests {
         cx.update(|window, _| assert!(fixture.composer.is_focused(window)));
     }
 
+    #[gpui::test]
+    fn right_clicking_a_path_shows_file_actions_in_order(cx: &mut gpui::TestAppContext) {
+        let cx = cx.add_empty_window();
+        let fixture = toolbar_fixture(cx);
+        let path = "./reports/summary.pdf";
+        fixture.messages.borrow_mut()[0].steps[0].text = format!("Saved to `{path}`.");
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let record = calls.clone();
+        fixture.state.borrow_mut().files = Some(Rc::new(move |path, action, _, _| {
+            record.borrow_mut().push((path, action));
+        }));
+        toolbar_paint(cx, &fixture.view);
+        let position = {
+            let state = fixture.state.borrow();
+            let block = state
+                .blocks
+                .iter()
+                .find(|block| block.text.contains(path))
+                .expect("painted path in the assistant reply");
+            let index = block.text.find(path).unwrap() + 3;
+            let caret = block.layout.position_for_index(index).unwrap();
+            point(caret.x, caret.y + block.layout.line_height() * 0.5)
+        };
+        assert!(fixture.state.borrow().selected_text().is_none());
+        cx.simulate_event(MouseDownEvent {
+            position,
+            button: MouseButton::Right,
+            click_count: 1,
+            modifiers: gpui::Modifiers::none(),
+            first_mouse: false,
+        });
+        toolbar_paint(cx, &fixture.view);
+        assert_eq!(menu_kind(&fixture.state), Some(TextMenuKind::Context));
+        let [open, reveal, copy, save, quote] = [
+            "transcript-open-file",
+            "transcript-reveal-file",
+            "transcript-copy-path",
+            "transcript-save-file-as",
+            "transcript-quote-selection",
+        ]
+        .map(|id| cx.debug_bounds(id).expect(id));
+        assert!(open.top() < reveal.top());
+        assert!(reveal.top() < copy.top());
+        assert!(copy.top() < save.top());
+        assert!(save.top() < quote.top());
+
+        cx.simulate_event(MouseDownEvent {
+            position: copy.center(),
+            button: MouseButton::Left,
+            click_count: 1,
+            modifiers: gpui::Modifiers::none(),
+            first_mouse: false,
+        });
+        assert_eq!(&*calls.borrow(), &[(path.to_string(), FileAction::CopyPath)]);
+    }
+
     /// A plain click selects nothing, so it shows no toolbar.
     #[gpui::test]
     fn a_plain_click_opens_no_toolbar(cx: &mut gpui::TestAppContext) {
@@ -17308,7 +17696,7 @@ mod tests {
         assert!(menu.keyed, "a keyboard-opened menu shows its cursor");
         // No composer in this view, so Quote is disabled and Copy Selection
         // is the first item that acts.
-        assert_eq!(menu.highlight.selected(TextMenuItem::ALL.len()), Some(1));
+        assert_eq!(menu.highlight.selected(TextMenuItem::TEXT.len()), Some(1));
         assert!(
             (menu.position.y - fixture.charlie.y).abs() < px(30.),
             "anchored at the selection's end, not the window corner"

@@ -1393,7 +1393,7 @@ impl OrbitApp {
             SettingsSection::Runtime => self.runtime_rows(theme, this.clone(), cx),
             SettingsSection::Agent => self.agent_rows(theme, this.clone(), cx),
             SettingsSection::Worktrees => self.worktree_settings_rows(theme, this.clone(), cx),
-            SettingsSection::GitAccounts => self.git_accounts_rows(theme, this.clone()),
+            SettingsSection::GitAccounts => self.git_accounts_rows(theme, this.clone(), cx),
             // Rendered by `skills_ui::render_skills_page`, not the card body.
             SettingsSection::Skills => Vec::new(),
             // Rendered by `subagents_ui::render_subagents_page`.
@@ -1789,6 +1789,7 @@ impl OrbitApp {
         let source = package.source.clone();
         let project = package.scope == PackageScope::Project;
         let name = package.name.clone();
+        let scope = package.scope.label();
 
         let mut badges = div()
             .flex()
@@ -1845,7 +1846,7 @@ impl OrbitApp {
             let toggle_source = source.clone();
             let toggle_enabled = package.enabled;
             actions = actions.child(switch(
-                format!("plugin-toggle-{source}"),
+                format!("plugin-toggle-{scope}-{source}"),
                 package.enabled,
                 &theme,
                 move |_, cx| {
@@ -1865,7 +1866,7 @@ impl OrbitApp {
             // fix: install it. Update and Remove only make sense on disk.
             if package.installed {
                 actions = actions.child(self.plugin_button(
-                    format!("plugin-update-{source}"),
+                    format!("plugin-update-{scope}-{source}"),
                     &tr!("settings.update"),
                     false,
                     PluginButtonSize::Compact,
@@ -1879,7 +1880,7 @@ impl OrbitApp {
                 ));
             } else {
                 actions = actions.child(self.plugin_button(
-                    format!("plugin-reinstall-{source}"),
+                    format!("plugin-reinstall-{scope}-{source}"),
                     &tr!("settings.install"),
                     false,
                     PluginButtonSize::Compact,
@@ -1894,7 +1895,7 @@ impl OrbitApp {
                 ));
             }
             actions = actions.child(self.plugin_button(
-                format!("plugin-remove-{source}"),
+                format!("plugin-remove-{scope}-{source}"),
                 &tr!("settings.remove"),
                 false,
                 PluginButtonSize::Compact,
@@ -8003,11 +8004,16 @@ impl OrbitApp {
         // popup lives inside a 0×0 anchor div, so the available height is 0 and
         // the list collapses to nothing. Give it an explicit height computed
         // from the row count instead (one picker entry per row plus the
-        // list's vertical padding, capped at the old 220 px max) — a real
-        // viewport. Rows and height share `row_h`, so they cannot drift.
+        // list's vertical padding, capped at `SELECT_MAX_VISIBLE_ROWS`) — a
+        // real viewport. Rows and height share `row_h`, so they cannot drift.
+        // The cap counts rows rather than pixels so the whole dark palette
+        // catalog shows without scrolling, and a larger UI font keeps the
+        // same number of visible rows instead of fewer.
+        const SELECT_MAX_VISIBLE_ROWS: usize = 8;
         let row_h = picker::entry_height(&theme);
         let list_pad_y = picker::list_padding_y(&theme);
-        let list_h = (row_h * rows.len() as f32 + list_pad_y * 2.).min(px(220.));
+        let list_h =
+            row_h * rows.len().min(SELECT_MAX_VISIBLE_ROWS) as f32 + list_pad_y * 2.;
         let list: AnyElement = if empty {
             div()
                 .w_full()
@@ -10086,6 +10092,7 @@ mod theme_catalog_tests {
                     vec![
                         theme::ThemeId::Orbit,
                         theme::ThemeId::OrbitDarker,
+                        theme::ThemeId::OrbitCarbon,
                         theme::ThemeId::OrbitCobalt,
                         theme::ThemeId::OrbitAzure,
                         theme::ThemeId::Flexoki,

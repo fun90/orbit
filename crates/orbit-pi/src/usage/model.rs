@@ -702,6 +702,29 @@ impl UsageIndex {
     }
 }
 
+/// Color ordinals indexed by the scan's model ids. Assign across the *whole*
+/// catalog, sorted by provider id + raw model id (never display label, usage
+/// rank or interner order). Sorting, filtering and date changes cannot recolor
+/// a model; rescans of the same identities produce the same assignment.
+///
+/// Adding/removing identities can shift later ordinals. The theme's finite
+/// categorical palette repeats beyond its supported slots; no persistence or
+/// hash collisions are involved within one palette's worth of identities.
+pub fn model_color_slots(index: &UsageIndex) -> Vec<usize> {
+    let mut catalog: Vec<_> = index.models.iter().enumerate().collect();
+    catalog.sort_by_key(|(_, model)| {
+        (
+            index.providers[model.provider as usize].id.as_str(),
+            model.id.as_str(),
+        )
+    });
+    let mut slots = vec![0; catalog.len()];
+    for (slot, (model, _)) in catalog.into_iter().enumerate() {
+        slots[model] = slot;
+    }
+    slots
+}
+
 // ── filters ────────────────────────────────────────────────────────────────
 
 /// Which requests the cache filter keeps. A request is "cached" when part of

@@ -7,6 +7,252 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Usage for every provider account.** Extra accounts of a provider (for
+  example a second Claude or ChatGPT sign-in) now show their own usage in the
+  top-bar usage popover, the pill and the account's provider row, instead of
+  being reported as having no usage API. Each account is metered with its own
+  credential and keeps its provider's region and endpoint.
+
+- **ChatGPT (Codex) windows are named by their length.** An account with only
+  a weekly limit no longer shows it as "5-hour"; each window's label now comes
+  from the length ChatGPT reports.
+
+- **SSH sessions follow the sidebar view.** They use the same task row,
+  prompt preview and updated-time setting as local sessions. Linked sessions
+  sort alongside their project’s local sessions; One list, Recent and By
+  date sort across both. A new SSH session appears once, under its server
+  or linked project, as soon as Orbit has the prompt and session path.
+
+## [0.2.23] - 2026-12-01
+
+- **Model colors on Usage.** Each model now carries a consistent, vibrant
+  color across breakdown bars, table swatches, spotlight bars and readouts,
+  and its highlighted timeline and legend. Sorting, searching and changing
+  dates or filters keep the same colors; provider logos and labels stay unchanged.
+  A curated wheel steps adjacent model colors apart, with brighter dark-theme and
+  darker light-theme variants.
+
+- **A cleaner Usage page.** Usage over time now draws one bar per day (switch
+  back to the area chart with **Bars / Area**; the choice is remembered). A new
+  **Model spotlight** card shows your top model in the range on its own: its
+  tokens, sessions and cost, when you first used it, and its daily bars with
+  the busiest day marked. **Also used** switches the card to another model.
+  Breakdown's ranked list is now a grid of tiles, each with its rank, figure,
+  share and change against the previous period, or **New** when it had no use
+  then.
+
+- **Security: patched update-signature library.** `ed25519-dalek` moves to
+  3.0, which brings `curve25519-dalek` 5.1 and the fix for RUSTSEC-2026-0620
+  (a scalar-multiplication bug in its AVX-512 backend). Update signatures are
+  verified exactly as before.
+
+- **Queue and approvals sit on the composer.** Queued follow-ups, approval
+  requests, questions and the retry status now share one tray that rests on
+  top of the composer like a layer attached to it, instead of floating as
+  separate cards above it.
+
+- **Flat panels and lighter frosted glass.** The Explorer, Review, session
+  details, the terminal and the Git, Usage and Files pages are flat panels
+  again, flush with the window like the sidebar and divided by a thin line,
+  instead of rounded inset cards. The terminal now frosts like the panels
+  beside it instead of painting a solid block, pages and panels let the
+  wallpaper show through instead of stacking into near-solid blocks, and the
+  default Card opacity is lighter. Text stays readable: panels still darken
+  as far as your wallpaper needs.
+
+- **Runs in the background no longer slow down.** macOS used to put Orbit
+  to sleep (App Nap) while it sat behind other apps, so a running agent
+  answered late and its tools ran slower. Orbit now stays awake while any
+  session is working and naps again once they all finish. While you work in
+  another app, Orbit also stops redrawing its window many times a second:
+  text keeps arriving, the timer updates once a second, and spinners hold
+  still until you come back.
+
+- **Smoother long replies and a quicker launch.** A long answer no longer
+  makes Orbit re-read every message on screen about once a second while it
+  streams, and a noisy command's output is handled once per refresh instead
+  of once per line. Opening the branch picker no longer freezes the window in
+  a large repository, Orbit opens without waiting for pi, Node.js and git to
+  report their versions, and an idle Orbit in the background wakes up far
+  less often.
+
+- **Composer cards match the frosted glass.** Extension widget cards above
+  or below the composer now frost like the queue and approval cards beside
+  them, and quote cards and attachment chips inside the composer let its
+  frost show through instead of sitting on it as solid blocks. The
+  composer's toolbar chips (access, workflow, model, thinking) now hover
+  with a soft wash on the glass instead of a solid grey step.
+
+- **Your messages use the same frosted glass as the cards.** A sent message
+  in the chat now frosts wherever the tool, summary and table cards do,
+  including dark themes with no wallpaper, instead of staying a solid block
+  beside them. Light themes and Reduce Transparency keep it solid.
+
+- **Clearer Usage breakdown.** The ranked list above the Breakdown table now
+  always ranks by tokens (calls on Tools), even when the table is sorted by
+  name, so it no longer leads with idle models. Each row is one line — name,
+  bar, value and share — and the bars scale to the top row so smaller shares
+  stay readable. Table headers no longer cut off ("Reques", "Error r"): the
+  sort arrow sits in the cell's padding, two columns are wider, and every
+  header shows its full name on hover. The Tools table's headers are now
+  translated, and "This page" is capitalized like "Filtered totals".
+
+- **Glass Markdown tables.** Tables in the transcript (and anywhere else
+  Markdown renders) now sit on the same frosted card as code blocks and tool
+  cards instead of a bare outline over the wallpaper. Light themes, Reduce
+  Transparency and Increase Contrast keep the clear outlined table.
+
+- **Darker, crisper Orbit dark theme.** Orbit now has a near-black canvas
+  with the sidebar, panels and composer raised a clear step above it, menus
+  and chips a step above those, near-white text with a light grey secondary,
+  and white primary buttons. The ember accent is unchanged.
+
+- **Cleaner Orbit Light.** The light theme now has a cool near-white canvas
+  with white panels and composer, softer grey wells, chips and menus in even
+  steps, near-black text with clearly separate secondary and muted shades
+  (they were almost identical before), near-black primary buttons, and a
+  clearer blue for info. The ember accent is unchanged.
+
+- **New Orbit Carbon dark theme.** A neutral dark palette: untinted carbon
+  greys with the sidebar a step darker than the page, bright titles with a
+  light grey secondary text, a cyan accent, soft teal-green and amber status
+  colours, and light primary buttons. Pick it from Settings → Appearance →
+  Dark theme. The theme dropdowns now show up to eight rows before scrolling,
+  so the whole dark list fits.
+
+- **Calmer Orbit Azure dark palette.** The default dark theme now uses
+  cool-tinted graphite neutrals and a deeper, less saturated blue accent.
+  Secondary and muted text are now clearly different shades, dividers inside
+  cards and menus show again, and the primary button visibly changes on hover.
+  Info badges use a slate blue so they no longer look like links, and code
+  literals use the palette's blue instead of a leftover orange. Contrast still
+  meets every floor the theme tests check. Orbit Azure Light is unchanged.
+
+- **Refined dark themes.** Orbit, Orbit Darker, Orbit Cobalt, Flexoki,
+  Operational and Orbit Onyx keep their accents but get cleaner colours:
+  - Orbit Darker has a faint warm cast that matches the ember accent, and
+    both it and Orbit get an ember-tinted text selection and a rose error
+    colour that no longer looks like the accent.
+  - Orbit Cobalt has a faint cool cast, a less neon error and success, and a
+    slate info colour.
+  - Flexoki's secondary text was dimmer than its muted text; both now use
+    Flexoki's own base colours in the right order, and pressed rows no longer
+    drop labels below readable contrast.
+  - Operational's status colours are a step calmer, and Orbit Onyx's text
+    selection no longer disappears on a hovered row.
+  Secondary and muted text are clearly separate shades in every one.
+
+- **Dividers inside cards and menus show in every theme.** In Orbit, Orbit
+  Darker, Orbit Cobalt, Flexoki, Operational and Orbit Onyx, and in Orbit
+  Light, Orbit Azure Light, Orbit Paper and Flexoki Light, the quiet divider
+  colour matched (or nearly matched) the card it was drawn on, so separators
+  in menus, popovers and cards were invisible. Each now sits one visible step
+  off the card while staying quieter than the main border.
+
+- **Per-repository Git identity.** Settings → Git Accounts now has an
+  *Identity for <project>* section: enter a name and email and **Save for
+  this repository** to commit as that identity in the current project only
+  (`git config --local`, shared by its worktrees). **Use global identity**
+  removes the override. Your global `~/.gitconfig` is never changed.
+
+- **Standalone local plugins can be disabled (#199).** Pi ignored the disabled
+  flag on standalone extension files. Orbit now removes the declaration from
+  Pi's active package list and restores it when you turn the plugin back on.
+
+- **Local file actions in chat (#199).** Right-click a path in a local
+  session's main transcript to open it, reveal it in the file manager, copy
+  its path, or save a copy of the file.
+
+- **Composer mode chips stay on one line (#199).** With Chinese, Japanese or
+  Korean labels the workflow chip (Ask, Build) could drop below the access
+  chip and out of the composer card, even with room to spare. The chips now
+  hold one line in the wide composer, and a chip label never wraps.
+
+- **Open in Subagents from the row.** Each subagent's row on its card now has
+  an icon (tooltip: Open in Subagents) just before its disclosure chevron, so
+  the dock is one click away without expanding the card first. The text button
+  that used to sit at the top of the expanded log is gone.
+
+- **A single subagent's card is one line.** The tokens and cost (`↑52.5K ↓522
+  · $0.06`) now sit on the child's row beside its tool count and clock, instead
+  of on a second footer line. Runs with several children keep their footer for
+  the run's totals.
+
+- **Subagents dock uses tabs.** Each subagent you open from its card now gets
+  its own tab in a strip at the top of the Subagents dock (state, name, close),
+  instead of a stacked list above one shared view. The strip scrolls sideways
+  when many children run, and a newly opened tab scrolls into view. The
+  elapsed time moved to the selected child's status line.
+
+- **Model and thinking chips stay one control during a run.** While a turn is
+  in flight, the composer's model and thinking chips used to gain a grey fill
+  and an outline each, splitting "Model Level ▾" into two cramped boxes. Now
+  they keep their faceless look and only their text and icon dim, just like a
+  disabled ghost button, so the pair keeps its spacing and reads as one setting.
+
+- **Publish to GitHub (#193).** A repository with commits but no remote now
+  shows **Publish to GitHub** in the Git page's commit bar instead of a
+  **Publish branch** that could only fail. It asks for the repository name
+  (prefilled from the folder) and whether it is private (the default), then
+  creates it through your signed-in `gh`, adds it as `origin` and pushes the
+  branch. A push that fails because there is no `origin` offers the same
+  button. **New pull request** now pushes the branch first when it has never
+  been pushed or has new commits, instead of failing in `gh`.
+
+- **GitHub at a glance on the Git page.** The tab bar now names the repository
+  (with a lock when private) and its star count: click the name to open it on
+  GitHub, or the star to star or unstar it. The branch row shows the current
+  branch's pull request as `#123` with its checks and review state, opening it
+  in one click, or **Create PR** when a pushed branch has none.
+
+- **Pull request quick actions.** Drafts get **Ready for review**, and open pull
+  requests get **Back to draft**, **Auto-merge** (merges once checks and reviews
+  pass) and, while behind their base, **Update branch**. When a check fails,
+  **Re-run failed** restarts the failed GitHub Actions jobs and **Fix with
+  agent** starts a task with the end of each failed job's log.
+
+- **An Agent menu for issues and pull requests.** One **Agent** dropdown
+  replaces the single agent button. On an issue, **Work on issue** creates a
+  branch linked to it on GitHub, checks it out and starts the agent with the
+  issue's text; that branch's new pull request starts with `Closes #N`.
+  **Fix on this branch** works where you are. On a pull request: **Review with
+  agent**, **Summarize for review**, and **Address review comments**, which
+  hands the agent every unresolved review thread (all pages of them, not just
+  the first hundred).
+
+- **Review workflow.** A **For me** filter on Issues and Pull requests (review
+  requested, assigned to me, created by me, mentioning me); **Assign me** and
+  **Request review…**; requested reviewers and assignees shown on the pull
+  request; and the sidebar Git button counts pull requests waiting on your
+  review.
+
+- **Pull request diff with line comments.** Click a changed file in a pull
+  request to read its diff inline; hover a line to comment on it on GitHub.
+  The diff is re-read when new commits are pushed, so a comment always lands
+  on the lines it was written against, and paths with non-ASCII characters
+  (`日本語.rs`) show their diff too.
+
+- **Actions, releases and forks.** A new **Actions** tab lists recent workflow
+  runs for the branch or every branch, with **Re-run failed** and **Cancel
+  run**. **Create release…** in the branch row's **…** menu tags the exact
+  pushed commit and lets GitHub write the notes; a commit that is not on
+  GitHub yet asks you to push first. A push refused for lack of access offers **Fork
+  and push**.
+
+- **Copy GitHub link.** From a History commit's file menu, or from the Files
+  viewer at the caret's line.
+
+- **Clone your own repositories.** The clone dialog lists your GitHub
+  repositories under the URL field and filters them as you type; picking one
+  fills in the URL and folder name.
+
+- **The space bar reaches the terminal on Windows (#196).** Words stopped
+  gluing together in the embedded terminal. Windows reports the spacebar as a
+  named key rather than a character, and the terminal's key encoder had no arm
+  for it, so the keystroke was dropped before reaching the PTY. Space — and
+  Ctrl+Space, as `pi` and other TUIs bind it — now send the byte the program
+  inside expects; plain, Ctrl, and Alt space are pinned by regression tests.
+
 ## [0.2.22] - 2026-11-27
 
 - **Plugin notifications keep their level (#173).** A toast an extension raises
@@ -3200,7 +3446,7 @@ not asked on every turn.
 - In-transcript find (⌘F) and a full-window image lightbox.
 - Native macOS app bundle, Developer-ID signed and notarizable.
 
-[Unreleased]: https://github.com/imrj05/orbit/compare/v0.2.22...HEAD
+[Unreleased]: https://github.com/imrj05/orbit/compare/v0.2.23...HEAD
 [0.0.1]: https://github.com/imrj05/orbit/releases/tag/v0.0.1
 [0.0.2]: https://github.com/imrj05/orbit/releases/tag/v0.0.2
 [0.0.3]: https://github.com/imrj05/orbit/releases/tag/v0.0.3
@@ -3243,3 +3489,4 @@ not asked on every turn.
 [0.2.20]: https://github.com/imrj05/orbit/releases/tag/v0.2.20
 [0.2.21]: https://github.com/imrj05/orbit/releases/tag/v0.2.21
 [0.2.22]: https://github.com/imrj05/orbit/releases/tag/v0.2.22
+[0.2.23]: https://github.com/imrj05/orbit/releases/tag/v0.2.23
