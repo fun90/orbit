@@ -112,6 +112,10 @@ Query one connected provider, or every provider that pi knows about.
   no usage surface" (render `note`).
 - `error` is optional and, when present, may accompany stale windows. Error
   text must never echo credential material.
+- A provider that answers 429 is backed off (5 minutes, doubling to 30) and its
+  last good report is returned unchanged, `fetchedAt` included, so a client can
+  tell a held-back reading from a live one. With no good report yet, the 429
+  error itself is returned.
 - `windowMs` is optional: the window's length in milliseconds, set only when
   the provider states it (Anthropic names its windows by length; Codex reports
   `limit_window_seconds`). Never infer it from `label`. With `resetsAt` it lets

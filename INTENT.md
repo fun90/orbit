@@ -165,8 +165,13 @@ amounts cross the boundary — never a token, key, or account id.
 **Rationale:** the same reasoning as D7 — credential storage and refresh already live in pi, so
 a Rust re-implementation would fork the source of truth and risk leaking secrets into GPUI
 state. The extension path needs no pi patch and degrades to `unsupported` per provider (Gemini,
-for example, has no account-quota API). **Residual:** coverage is per-provider and rate-limited;
-a report is cached 60 s, and a provider without a verified adapter reports `unsupported` rather
+for example, has no account-quota API). **Residual:** coverage is per-provider and rate-limited.
+Every session process runs its own copy of the bridge, so reports are cached 60 s in
+`~/.orbit-pi/quota-cache.json` (0600, normalized reports only) and shared by all of them — any
+number of open sessions asks a provider at most once a minute. A provider that answers 429
+(Anthropic's usage API does) is not asked again for 5 minutes, doubling to 30, across processes;
+meanwhile its last good reading is served with its own `fetchedAt`, and a card whose reading is
+over 10 minutes old says "As of …" (`quota::stale_since`). A provider without a verified adapter reports `unsupported` rather
 than an invented number. An extra provider account (`<provider>~<slug>`, D21) is metered by its
 base provider's adapter with the alias's own credential, so each account reports separately.
 

@@ -333,6 +333,17 @@ pub fn pace(window: &QuotaWindow, now_ms: i64) -> Option<Pace> {
     }
 }
 
+/// A reading older than this is labelled with its time on its card: the
+/// bridge refreshes every few minutes, so an older one is being held back —
+/// a provider rate limit (it backs off up to 30 minutes) or no live session.
+pub const STALE_AFTER_MS: i64 = 10 * 60_000;
+
+/// When a report's reading was taken, if that is old enough to say so.
+pub fn stale_since(report: &QuotaReport, now_ms: i64) -> Option<i64> {
+    let fetched = report.fetched_at?;
+    (now_ms - fetched >= STALE_AFTER_MS).then_some(fetched)
+}
+
 /// Whether a report carries anything the UI can render.
 fn has_something(report: &QuotaReport) -> bool {
     report.has_data() || report.error.is_some() || report.note.is_some()
@@ -990,5 +1001,24 @@ mod tests {
         assert_eq!(pace(&early, NOW), None);
         // A reset already past: the snapshot is stale.
         assert_eq!(pace(&paced(50., Some(5 * HOUR), -HOUR), NOW), None);
+    }
+
+    #[test]
+    fn only_an_old_reading_is_labelled() {
+        let mut report = QuotaReport {
+            provider: "anthropic".into(),
+            kind: QuotaKind::Subscription,
+            plan: None,
+            windows: vec![],
+            balances: vec![],
+            note: None,
+            fetched_at: Some(NOW - STALE_AFTER_MS + 1),
+            error: None,
+        };
+        assert_eq!(stale_since(&report, NOW), None);
+        report.fetched_at = Some(NOW - STALE_AFTER_MS);
+        assert_eq!(stale_since(&report, NOW), Some(NOW - STALE_AFTER_MS));
+        report.fetched_at = None;
+        assert_eq!(stale_since(&report, NOW), None);
     }
 }

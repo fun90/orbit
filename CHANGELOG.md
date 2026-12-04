@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Claude usage no longer fails with "HTTP 429".** Every open session
+  used to ask Anthropic for usage on its own, often enough to be rate-limited.
+  Sessions now share one reading per provider a minute. If a provider still
+  answers "too many requests", Orbit waits 5 minutes (up to 30) before
+  asking again and keeps showing the last reading, marked "As of" its time
+  once it is more than 10 minutes old.
+
 - **Pace and spend in the usage panel.** Quota meters now say whether
   you'll last until the limit resets at your current rate, or roughly when
   you'll run out ("Runs out in 1h 40m at this pace"). This shows for

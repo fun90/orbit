@@ -1409,9 +1409,98 @@ function orbitQuotaBaseId(providerId) {
   return providerId.slice(0, at);
 }
 
+// ── rate limits and the shared report cache ───────────────────────────
+
+/** Back off this long after a provider answers 429, doubling to the cap. */
+const ORBIT_QUOTA_BACKOFF_MIN_MS = 5 * 60_000;
+const ORBIT_QUOTA_BACKOFF_MAX_MS = 30 * 60_000;
+
+/**
+ * Whether reports are shared through `~/.orbit-pi/quota-cache.json`. Every pi
+ * session process runs its own copy of this code, so without a shared cache N
+ * open sessions ask each provider N times as often — enough to trip a strict
+ * endpoint (Anthropic's usage API answers 429). Off unless the host opts in,
+ * so tests never read or write the real home folder.
+ */
+let orbitQuotaSharedCache = false;
+
+async function orbitQuotaCacheFile() {
+  const path = await import("node:path");
+  return path.join(orbitQuotaHome(), ".orbit-pi", "quota-cache.json");
+}
+
+/** The shared cache, or `null` when it is off. Unreadable means empty. */
+async function orbitQuotaLoadShared() {
+  if (!orbitQuotaSharedCache) return null;
+  try {
+    const fs = await import("node:fs/promises");
+    const data = JSON.parse(await fs.readFile(await orbitQuotaCacheFile(), "utf8"));
+    if (data && typeof data === "object" && data.reports && typeof data.reports === "object") {
+      return data;
+    }
+  } catch {
+    // Missing or torn: start over; it is only a cache.
+  }
+  return { version: 1, reports: {} };
+}
+
+/** Write one provider's entry, atomically (temp file + rename). */
+async function orbitQuotaSaveShared(providerId, entry) {
+  if (!orbitQuotaSharedCache) return;
+  try {
+    const fs = await import("node:fs/promises");
+    const path = await import("node:path");
+    const file = await orbitQuotaCacheFile();
+    const data = (await orbitQuotaLoadShared()) || { version: 1, reports: {} };
+    data.version = 1;
+    data.reports[providerId] = entry;
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    const tmp = file + "." + process.pid + ".tmp";
+    await fs.writeFile(tmp, JSON.stringify(data), { mode: 0o600 });
+    await fs.rename(tmp, file);
+  } catch {
+    // A cache that cannot be written only costs a request.
+  }
+}
+
+/** Whether a report is a provider's "too many requests" answer. */
+const orbitQuotaRateLimited = (report) =>
+  report != null && typeof report.error === "string" && /\bHTTP 429\b/.test(report.error);
+
+/** Whether a report is a real reading worth showing while backing off. */
+const orbitQuotaGood = (report) =>
+  report != null &&
+  !report.error &&
+  ((Array.isArray(report.windows) && report.windows.length > 0) ||
+    (Array.isArray(report.balances) && report.balances.length > 0));
+
+/**
+ * One provider's report. Entries (in memory and in the shared file) hold the
+ * report served, the last good reading, and any backoff:
+ * `{ at, report, good?, backoffMs?, backoffUntil? }`.
+ *
+ * - A report under `ORBIT_QUOTA_TTL_MS` old — from this process or another —
+ *   is served without a request.
+ * - After a 429 the provider is not asked again until the backoff ends
+ *   (5 min, doubling to 30). Meanwhile the last good reading is served with
+ *   its own `fetchedAt`, so the UI can say how old it is; with no reading
+ *   yet, the 429 itself is served.
+ */
 async function orbitQuotaReport(providerId) {
-  const cached = orbitQuotaCache.get(providerId);
-  if (cached && Date.now() - cached.at < ORBIT_QUOTA_TTL_MS) return cached.report;
+  const now = Date.now();
+  const local = orbitQuotaCache.get(providerId);
+  if (local && now - local.at < ORBIT_QUOTA_TTL_MS) return local.report;
+  const shared = await orbitQuotaLoadShared();
+  const stored = shared ? shared.reports[providerId] : null;
+  // The newer of the two entries speaks for the provider.
+  const entry = stored && (!local || stored.at > local.at) ? stored : local;
+  if (entry && entry.report && now - entry.at < ORBIT_QUOTA_TTL_MS) {
+    orbitQuotaCache.set(providerId, entry);
+    return entry.report;
+  }
+  if (entry && entry.backoffUntil > now && entry.report) {
+    return entry.report;
+  }
   let report;
   try {
     const base = orbitQuotaBaseId(providerId);
@@ -1443,8 +1532,20 @@ async function orbitQuotaReport(providerId) {
     };
   }
   report.fetchedAt = Date.now();
-  orbitQuotaCache.set(providerId, { at: Date.now(), report });
-  return report;
+  const good = orbitQuotaGood(report) ? report : entry ? entry.good : undefined;
+  const next = { at: Date.now(), report, good };
+  if (orbitQuotaRateLimited(report)) {
+    const step =
+      entry && entry.backoffMs > 0
+        ? Math.min(ORBIT_QUOTA_BACKOFF_MAX_MS, entry.backoffMs * 2)
+        : ORBIT_QUOTA_BACKOFF_MIN_MS;
+    next.backoffMs = step;
+    next.backoffUntil = next.at + step;
+    if (good) next.report = good;
+  }
+  orbitQuotaCache.set(providerId, next);
+  await orbitQuotaSaveShared(providerId, next);
+  return next.report;
 }
 
 async function orbitQuotaHandle(command) {

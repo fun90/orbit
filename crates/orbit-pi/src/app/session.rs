@@ -4501,6 +4501,17 @@ pub(super) fn quota_provider_card(
         );
     }
 
+    // A held-back reading (the provider rate-limited the bridge, or no
+    // session is running) says when it was taken instead of passing as live.
+    if let Some(fetched) = crate::quota::stale_since(report, chrono::Local::now().timestamp_millis())
+    {
+        block = block.child(
+            div()
+                .text_size(TextSize::XSmall.px(&theme))
+                .text_color(theme.text_muted)
+                .child(tr!("session.quota_as_of", time = format_epoch_ms(fetched))),
+        );
+    }
     if let Some(error) = &report.error {
         block = block.child(
             div()
