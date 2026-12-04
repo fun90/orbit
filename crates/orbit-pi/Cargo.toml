@@ -134,6 +134,10 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
     # panel's top edge while it fits its content.
     "NSCell",
     "NSEvent",
+    # Monospaced digits for the percentage beside the menu-bar dial, so the
+    # item does not shuffle as the reading ticks.
+    "NSFont",
+    "NSFontDescriptor",
     "NSScreen",
     "NSWindow",
     # Clipboard screenshots (`platform::clipboard_image_png`). macOS puts a

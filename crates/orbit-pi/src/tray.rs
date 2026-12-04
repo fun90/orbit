@@ -171,13 +171,14 @@ pub fn subscribe() -> UnboundedReceiver<()> {
 }
 
 /// The status item's title beside its icon (the headline quota, `62%`), or
-/// icon only for `None`. macOS only: a Windows or Linux tray icon has no
-/// title, and its tooltip already names the app.
-pub fn set_status_text(text: Option<&str>) {
+/// icon only for `None`, and the headline window's used fraction for the
+/// icon's dial (`None` keeps the plain Orbit mark). macOS only: a Windows or
+/// Linux tray icon has no title, and its tooltip already names the app.
+pub fn set_status(text: Option<&str>, fraction: Option<f32>) {
     #[cfg(target_os = "macos")]
-    macos::set_status_text(text);
+    macos::set_status(text, fraction);
     #[cfg(not(target_os = "macos"))]
-    let _ = text;
+    let _ = (text, fraction);
 }
 
 /// Pin a panel window's top edge while it takes `height` (macOS keeps a

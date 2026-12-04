@@ -13,9 +13,9 @@ use objc2::runtime::{AnyObject, NSObject};
 use objc2::AnyThread;
 use objc2::{define_class, msg_send, sel, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
-    NSApplication, NSCellImagePosition, NSEventMask, NSEventModifierFlags, NSEventType, NSImage,
-    NSMenu, NSMenuItem, NSStatusBar, NSStatusBarButton, NSStatusItem, NSVariableStatusItemLength,
-    NSView,
+    NSApplication, NSCellImagePosition, NSEventMask, NSEventModifierFlags, NSEventType, NSFont,
+    NSFontWeightMedium, NSImage, NSMenu, NSMenuItem, NSStatusBar, NSStatusBarButton, NSStatusItem,
+    NSVariableStatusItemLength, NSView,
 };
 use objc2_foundation::{NSCopying, NSData, NSNumber, NSRect, NSSize, NSString};
 
@@ -72,6 +72,9 @@ struct Icon {
     menu: Retained<NSMenu>,
     /// The title beside the icon, so an unchanged headline costs no AppKit call.
     title: Option<String>,
+    /// The whole percent the dial was last drawn at (`None`: the plain mark),
+    /// so the image is rebuilt only when it would look different.
+    gauge: Option<u8>,
 }
 
 thread_local! {
@@ -142,6 +145,7 @@ fn create(labels: &TrayLabels, mtm: MainThreadMarker) -> Icon {
         labels: labels.clone(),
         menu,
         title: None,
+        gauge: None,
     }
 }
 
@@ -155,7 +159,9 @@ fn clicked() {
         .currentEvent()
         .is_some_and(|event| {
             event.r#type() == NSEventType::RightMouseUp
-                || event.modifierFlags().contains(NSEventModifierFlags::Control)
+                || event
+                    .modifierFlags()
+                    .contains(NSEventModifierFlags::Control)
         });
     // Clone out of the slot: the menu runs a nested tracking loop, and its
     // items' actions must not find `ICON` borrowed.
@@ -206,8 +212,9 @@ fn anchor(button: &NSStatusBarButton) -> Option<PanelAnchor> {
     })
 }
 
-/// Put `text` beside the icon, or leave the icon alone for `None`.
-pub(super) fn set_status_text(text: Option<&str>) {
+/// Put `text` beside the icon (none for `None`), and draw the icon as a dial
+/// filled to `fraction` (the plain Orbit mark for `None`).
+pub(super) fn set_status(text: Option<&str>, fraction: Option<f32>) {
     let Some(mtm) = MainThreadMarker::new() else {
         return;
     };
@@ -216,19 +223,55 @@ pub(super) fn set_status_text(text: Option<&str>) {
         let Some(icon) = slot.as_mut() else {
             return;
         };
+        let Some(button) = icon.item.button(mtm) else {
+            return;
+        };
+        let gauge = fraction.map(|f| (f.clamp(0., 1.) * 100.).round() as u8);
+        if icon.gauge != gauge {
+            let image = match gauge {
+                Some(percent) => dial_image(f32::from(percent) / 100.),
+                None => template_image(),
+            };
+            if let Some(image) = image {
+                button.setImage(Some(&image));
+                icon.gauge = gauge;
+            }
+        }
         if icon.title.as_deref() == text {
             return;
         }
         icon.title = text.map(str::to_string);
-        if let Some(button) = icon.item.button(mtm) {
-            button.setTitle(&NSString::from_str(text.unwrap_or("")));
-            button.setImagePosition(if text.is_some() {
-                NSCellImagePosition::ImageLeading
-            } else {
-                NSCellImagePosition::ImageOnly
-            });
-        }
+        // Digits of one width, so `9%` → `10%` grows the item by one digit
+        // and the icon beside it never shuffles as the reading ticks.
+        let font = NSFont::monospacedDigitSystemFontOfSize_weight(
+            NSFont::systemFontSize(),
+            // SAFETY: an AppKit constant, read-only and always initialised.
+            unsafe { NSFontWeightMedium },
+        );
+        button.setFont(Some(&font));
+        button.setTitle(&NSString::from_str(text.unwrap_or("")));
+        button.setImagePosition(if text.is_some() {
+            NSCellImagePosition::ImageLeading
+        } else {
+            NSCellImagePosition::ImageOnly
+        });
     });
+}
+
+/// The status item's dial (`menubar::dial_icon_alpha`) as a template image:
+/// alpha only, painted by macOS in the menu bar's own ink like the mark.
+fn dial_image(fraction: f32) -> Option<Retained<NSImage>> {
+    let side = (ICON_PT * 4.) as usize;
+    let alpha = crate::menubar::dial_icon_alpha(fraction, side);
+    let pixels: Vec<u8> = alpha.iter().flat_map(|&a| [0, 0, 0, a]).collect();
+    let rgba = image::RgbaImage::from_raw(side as u32, side as u32, pixels)?;
+    let mut png = std::io::Cursor::new(Vec::new());
+    rgba.write_to(&mut png, image::ImageFormat::Png).ok()?;
+    let data = NSData::with_bytes(png.get_ref());
+    let image = NSImage::initWithData(NSImage::alloc(), &data)?;
+    image.setSize(NSSize::new(ICON_PT, ICON_PT));
+    image.setTemplate(true);
+    Some(image)
 }
 
 /// Give a panel window `height` points of content with its top edge where it

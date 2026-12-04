@@ -4862,6 +4862,8 @@ enum SettingsSelect {
     LightTheme,
     /// The accent colour (Settings → Appearance).
     Accent,
+    /// The provider the menu-bar title follows (Settings → General → Usage).
+    PinnedProvider,
 }
 
 // ── feature modules ───────────────────────────────────────────────────────

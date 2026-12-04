@@ -138,9 +138,11 @@ crates/orbit-pi/        GPUI app — window, shell, chat, settings
                         entry points every destructive surface asks through
   src/app/toast_ui.rs   in-app toast stack: push/dismiss helpers + the bottom-right layer
   src/app/menubar_ui.rs the macOS menu-bar usage panel (D26): a GPUI `PopUp` window under the
-                        status item showing the quota cards, opened/closed from tray clicks
+                        status item with Overview (spend tiles, 7-day bars, limits, spend by
+                        provider) and Providers (badged quota cards) tabs, opened/closed from tray clicks
   src/menubar.rs        the panel's pure half: status-item title, placement under the item, data age,
-                        the spend fold, and the menu-bar prefs (`~/.orbit-pi/menubar.json`)
+                        the spend folds (by day, by provider), provider status, and the menu-bar prefs
+                        (`~/.orbit-pi/menubar.json`, incl. the pinned title provider)
   src/quota_alerts.rs   usage alerts: which windows newly passed the threshold or ran out, once per
                         reset, remembered in `~/.orbit-pi/quota-alerts.json`
   src/app/right_dock_ui.rs  the Subagents dock (D25): one tab per delegated subagent opened from

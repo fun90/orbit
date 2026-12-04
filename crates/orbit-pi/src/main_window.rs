@@ -330,9 +330,10 @@ fn spawn_heartbeat(cx: &mut App, app: &Entity<OrbitApp>) {
             // here means the app is going away and there is nothing to tick.
             let Ok(beat) = heartbeat.update(cx, |app: &mut OrbitApp, cx| {
                 let on_screen = app.tick(cx);
-                // The headline quota beside the menu-bar icon; unchanged text
-                // costs nothing (the backend compares before touching AppKit).
-                tray::set_status_text(app.menu_bar_status().as_deref());
+                // The headline quota beside the menu-bar icon and in its dial;
+                // an unchanged reading costs nothing (the backend compares
+                // before touching AppKit).
+                tray::set_status(app.menu_bar_status().as_deref(), app.menu_bar_fraction());
                 app.check_quota_alerts();
                 Beat {
                     on_screen,
@@ -411,7 +412,8 @@ fn spawn_backdrop_clock(cx: &mut App, app: &Entity<OrbitApp>) {
             // screen asks for nothing.
             let delay = crate::backdrop::frame_interval();
             Timer::after(delay).await;
-            let Ok(moving) = field.update(cx, |app: &mut OrbitApp, cx| app.tick_backdrop(cx)) else {
+            let Ok(moving) = field.update(cx, |app: &mut OrbitApp, cx| app.tick_backdrop(cx))
+            else {
                 return;
             };
             if !moving {

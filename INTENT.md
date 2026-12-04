@@ -1644,11 +1644,39 @@ directory/file tie, and by `panel.rs` tests for the asynchronous publish and the
 superseded walk.
 
 **Menu-bar usage panel (macOS, D26).** The status item shows the headline quota beside its
-mark and opens a panel of every connected provider's quota cards (plan, windows with meters and
-reset countdowns, balances, errors) with how long ago the data was fetched, a refresh control,
+mark — drawn as a template dial filled to that window's use (`menubar::dial_icon_alpha`, rebuilt
+only when the whole percent changes; the plain Orbit mark when there is no window to gauge), the
+percentage in monospaced digits — (the active model's provider, or one the user pins in Settings → General → Usage,
+`menubar::Prefs::title_provider`) and opens a two-tab panel, on Providers first (the tab is remembered while the app runs). Its header carries a live/offline
+dot (live while a pi process is up, since only a running session fetches readings) and the data
+age. **Overview** holds stat tiles (today / this week cost and tokens, requests), the seven days as
+8-cell columns under localized weekday labels with the peak day's figure
+(`menubar::weekday_slots`), one row per provider showing the same limit for all — the 5-hour session, else the
+provider's main window (the Providers dial) — named with its reset, as a cell bar with its norm tick and a badge when it is not OK,
+and this week's spend per provider as cell bars — all on one `chart::DRAW` reveal when the
+tab is shown; a balance-only provider keeps the row's three lines — its first balance as the figure,
+"Balance · <label>" as the caption and its other balances as pills where the bar would be — and any non-zero use lights at least
+one cell or tick (`lit_cells`), so 1 % never paints as nothing (`menubar::spend_by_provider`, records tied to a provider through
+their model, as the Usage page does). **Providers** holds a card per provider: the rolling 5-hour window (else the most-used one) on
+a 30-tick dial, and every metered window as a 24-cell bar — that window first, then the rest
+longest first — with a tick at
+**today's norm** — the share of the window gone by (`menubar::norm`, from `windowMs` and the
+reset time) — and a line weighing use against it (`menubar::norm_delta`: "45% to spare",
+"+9% over the norm"). Dial and bars are canvas-painted and fill on the `chart::DRAW` clock
+when the card appears (Reduce Motion paints them full). A balance-only provider (DeepSeek,
+Moonshot) gets the same dial card: the headline balance in the dial, the ring split by what it is
+made of, and each part as a cell bar of its share with its amount — real fractions of the
+headline (`menubar::balance_parts`), never drawn as a limit. An errored provider
+keeps the plain quota card. The in-app usage popover shows the same cards
+(`menubar_ui::usage_card`, painted full there since it opens many times a day, with its hide
+toggle in the name row); names and captions wrap rather than truncate, and a bar narrower
+than 24 legible cells uses fewer (`BAR_MIN_CELL`) (plan, windows with meters and
+reset countdowns, balances, errors), each with a status badge — OK, Running low (a window past
+the alert threshold, the rule the alerts use), Limit reached, Error (`menubar::provider_status`) —
+with how long ago the data was fetched, a refresh control,
 and Show Orbit / Usage details / Quit. Data older than five minutes is re-fetched when the panel
-opens. Under the header a spend strip shows today's and this week's cost and tokens (local days,
-the week from Monday) beside a seven-day bar strip, folded from the Usage page's index of pi's
+opens. The Overview's spend — today's and this week's cost and tokens (local days, the week
+from Monday) and the seven-day bars — is folded from the Usage page's index of pi's
 session files (`menubar::spend_summary`); a period with unpriced requests shows its cost as a
 floor (`≥ $1.24`). Every quota meter — here and in the top-bar popover — carries a **pace** line
 when the provider states the window's length (`windowMs`: Anthropic's named windows, Codex's
