@@ -1355,6 +1355,7 @@ impl OrbitApp {
                     rows.push(updates);
                 }
                 rows.push(self.notification_rows(theme, this.clone()));
+                rows.push(self.usage_alert_rows(theme, this.clone()));
                 rows.push(self.export_rows(theme, this.clone()));
                 // The last group is the escape hatch: a clean relaunch kills
                 // every live run, so it sits below the preferences rather than
@@ -4831,6 +4832,91 @@ impl OrbitApp {
             Some(&tr!("settings.notifications_description")),
             rows,
         )
+    }
+
+    /// Settings → General → Usage: the menu-bar title (macOS) and quota
+    /// alerts with their threshold. Alerts travel the notification channels
+    /// above, so those switches decide how an alert arrives.
+    pub(super) fn usage_alert_rows(&self, theme: Theme, this: Entity<OrbitApp>) -> AnyElement {
+        let prefs = self.menubar_prefs;
+        let mut rows = Vec::new();
+        if cfg!(target_os = "macos") {
+            rows.push(self.setting_row(
+                theme,
+                &tr!("settings.menu_bar_usage"),
+                Some(&tr!("settings.menu_bar_usage_hint")),
+                None,
+                Some(self.settings_toggle(
+                    "menubar-title-toggle",
+                    prefs.show_title,
+                    theme,
+                    this.clone(),
+                    Self::toggle_menu_bar_title,
+                )),
+            ));
+        }
+        rows.push(self.setting_row(
+            theme,
+            &tr!("settings.usage_alerts"),
+            Some(&tr!("settings.usage_alerts_hint")),
+            None,
+            Some(self.settings_toggle(
+                "usage-alerts-toggle",
+                prefs.alerts,
+                theme,
+                this.clone(),
+                Self::toggle_usage_alerts,
+            )),
+        ));
+        if prefs.alerts {
+            let mut group = ButtonGroup::new(SegmentFill::Selected);
+            for (index, threshold) in crate::quota_alerts::THRESHOLDS.into_iter().enumerate() {
+                let this = this.clone();
+                group = group.segment(
+                    ("usage-alert-threshold", index),
+                    format!("{threshold}%"),
+                    threshold == prefs.alert_threshold,
+                    move |_, _, cx| {
+                        this.update(cx, |app, cx| app.set_usage_alert_threshold(threshold, cx))
+                    },
+                );
+            }
+            rows.push(self.setting_row(
+                theme,
+                &tr!("settings.usage_alert_threshold"),
+                Some(&tr!("settings.usage_alert_threshold_hint")),
+                None,
+                Some(group.render(&theme).into_any_element()),
+            ));
+        }
+        self.settings_section_desc(
+            theme,
+            &tr!("settings.usage_section"),
+            Some(&tr!("settings.usage_section_description")),
+            rows,
+        )
+    }
+
+    pub(super) fn toggle_menu_bar_title(&mut self, cx: &mut Context<Self>) {
+        self.menubar_prefs.show_title = !self.menubar_prefs.show_title;
+        self.menubar_prefs.persist();
+        // The heartbeat puts the title up or takes it down on its next beat.
+        cx.notify();
+    }
+
+    pub(super) fn toggle_usage_alerts(&mut self, cx: &mut Context<Self>) {
+        self.menubar_prefs.alerts = !self.menubar_prefs.alerts;
+        self.menubar_prefs.persist();
+        // Check at once: a window already past the threshold alerts now.
+        self.quota_alerts_checked = None;
+        cx.notify();
+    }
+
+    fn set_usage_alert_threshold(&mut self, threshold: u8, cx: &mut Context<Self>) {
+        self.menubar_prefs.alert_threshold = threshold;
+        self.menubar_prefs.persist();
+        self.quota_alerts_checked = None;
+        cx.notify();
     }
 
     /// Flip the desktop channel, ask for permission on the way on, and

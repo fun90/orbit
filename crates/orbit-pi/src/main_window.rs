@@ -332,6 +332,7 @@ fn spawn_heartbeat(cx: &mut App, app: &Entity<OrbitApp>) {
                 // The headline quota beside the menu-bar icon; unchanged text
                 // costs nothing (the backend compares before touching AppKit).
                 tray::set_status_text(app.menu_bar_status().as_deref());
+                app.check_quota_alerts();
                 Beat {
                     on_screen,
                     any: on_screen || app.background_run_live(),

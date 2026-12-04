@@ -7,7 +7,11 @@
 //! [`OrbitApp`] and repaints when the shell does. The pure decisions — the
 //! title, the placement, the age label — live in `crate::menubar`.
 
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::Cell,
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 use gpui::{
     canvas, size, App, Bounds, Entity, FocusHandle, Global, KeyDownEvent, Subscription,
@@ -20,6 +24,7 @@ use crate::menubar::{self, Age, Spend, SpendSummary, PANEL_W};
 use crate::ui::style::text::num_font;
 use crate::usage::format as usage_format;
 use crate::theme::tokens::{panel, ButtonSize, DynamicSpacing, IconSize, TextSize};
+use crate::toast::ToastKind;
 use crate::tray::PanelAnchor;
 use crate::ui::button::{Button, ButtonVariant, IconButton};
 use crate::ui::popover::DismissGuard;
@@ -38,10 +43,73 @@ struct PanelState {
 
 impl Global for PanelState {}
 
+/// How often the alert rule looks at the quota cache. Snapshots land every
+/// minute or so; a few seconds' delay on an alert is invisible.
+const ALERT_CHECK_EVERY: Duration = Duration::from_secs(5);
+
 impl OrbitApp {
-    /// The status item's title for the current headline quota.
+    /// The status item's title for the current headline quota, unless the
+    /// user turned it off.
     pub(crate) fn menu_bar_status(&self) -> Option<String> {
+        if !self.menubar_prefs.show_title {
+            return None;
+        }
         menubar::status_text(&self.quota.headline(&self.model_provider))
+    }
+
+    /// Post a notification for every quota window that newly passed the
+    /// user's threshold or ran out (`quota_alerts::due_alerts`). Called from
+    /// the heartbeat; does its work at most every [`ALERT_CHECK_EVERY`].
+    pub(crate) fn check_quota_alerts(&mut self) {
+        if !self.menubar_prefs.alerts {
+            return;
+        }
+        // With every notification channel off nothing can be shown, so hold
+        // the alert rather than mark it posted: it arrives once a channel is
+        // turned back on, if the window is still past its threshold.
+        let channels = self.notification_prefs;
+        if !channels.desktop && !channels.sound && !channels.toasts {
+            return;
+        }
+        let now = Instant::now();
+        if self
+            .quota_alerts_checked
+            .is_some_and(|at| now.duration_since(at) < ALERT_CHECK_EVERY)
+        {
+            return;
+        }
+        self.quota_alerts_checked = Some(now);
+        let now_ms = chrono::Local::now().timestamp_millis();
+        let reports = self.quota.usage_reports(&self.model_provider);
+        let alerts = crate::quota_alerts::due_alerts(
+            &reports,
+            self.menubar_prefs.alert_threshold,
+            &self.quota_alerts,
+            now_ms,
+        );
+        if alerts.is_empty() {
+            return;
+        }
+        for alert in &alerts {
+            let provider = crate::providers::provider_display_name(&alert.provider);
+            let (title, kind) = match alert.level {
+                crate::quota_alerts::Level::Threshold => (
+                    tr!(
+                        "menubar.alert_threshold",
+                        provider = provider,
+                        percent = alert.percent
+                    ),
+                    ToastKind::Warning,
+                ),
+                crate::quota_alerts::Level::Exhausted => (
+                    tr!("menubar.alert_exhausted", provider = provider),
+                    ToastKind::Error,
+                ),
+            };
+            let body = super::session::quota_reset_hint(alert.resets_at, now_ms);
+            self.post_notification(None, Some(&title), &alert.window_label, &body, kind);
+        }
+        self.quota_alerts.mark(&alerts, now_ms);
     }
 }
 

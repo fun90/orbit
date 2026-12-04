@@ -1277,6 +1277,12 @@ pub struct OrbitApp {
     /// `quota.*` RPC namespace and the bundled bridge extension's session
     /// entries. Empty when nothing has been reported yet.
     quota: QuotaManager,
+    /// Settings → General → Usage in the menu bar (title and alerts).
+    menubar_prefs: crate::menubar::Prefs,
+    /// Which quota alerts have been posted, per window per reset.
+    quota_alerts: crate::quota_alerts::AlertState,
+    /// When the alert rule last ran; it runs every few seconds, not per beat.
+    quota_alerts_checked: Option<Instant>,
     /// The bundled pi extensions (quota bridge + access guard), spawned with
     /// `--extension` on every session process.
     extensions: BundledExtensions,
@@ -2919,6 +2925,9 @@ impl OrbitApp {
             provider_auth_error: None,
             auth: AuthManager::new(),
             quota: QuotaManager::new(),
+            menubar_prefs: crate::menubar::Prefs::load(),
+            quota_alerts: crate::quota_alerts::AlertState::load(),
+            quota_alerts_checked: None,
             extensions,
             project_trust,
             project_trust_prompt,

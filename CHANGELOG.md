@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Usage alerts.** Orbit notifies you when one of your usage limits passes
+  a threshold you choose (75, 80, 90 or 95 %) and again when it runs out —
+  once per limit until it resets, even across restarts. Alerts use your
+  notification settings. Settings → General → Usage also lets you hide the
+  percentage beside the menu-bar icon.
+
 - **Claude usage no longer fails with "HTTP 429".** Every open session
   used to ask Anthropic for usage on its own, often enough to be rate-limited.
   Sessions — and Orbit's own usage refresh — now share one reading per

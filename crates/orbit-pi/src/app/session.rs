@@ -4271,7 +4271,7 @@ fn quota_amount(value: f64) -> String {
 /// Past a week the countdown stops helping, and a timestamp in the past is
 /// stale, so both fall back to the absolute local time the Settings card
 /// shows. `now_ms` is injected to keep the label a pure function.
-fn quota_reset_hint(resets_at: i64, now_ms: i64) -> String {
+pub(super) fn quota_reset_hint(resets_at: i64, now_ms: i64) -> String {
     let remaining = resets_at.saturating_sub(now_ms);
     match quota_duration_hint(remaining) {
         Some(hint) => tr!("session.resets_in", hint = hint),

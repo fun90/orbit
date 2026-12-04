@@ -20,6 +20,82 @@ const GAP: f32 = 4.;
 /// Closest the panel comes to a display edge.
 const EDGE: f32 = 8.;
 
+/// Settings → General → Usage in the menu bar, persisted in
+/// `~/.orbit-pi/menubar.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Prefs {
+    /// Put the headline quota beside the menu-bar icon (macOS).
+    pub show_title: bool,
+    /// Notify when a quota window passes `alert_threshold` or runs out.
+    pub alerts: bool,
+    /// Percent used that triggers the first alert; one of
+    /// [`crate::quota_alerts::THRESHOLDS`].
+    pub alert_threshold: u8,
+}
+
+impl Default for Prefs {
+    fn default() -> Self {
+        Self {
+            show_title: true,
+            alerts: true,
+            alert_threshold: crate::quota_alerts::DEFAULT_THRESHOLD,
+        }
+    }
+}
+
+impl Prefs {
+    fn path() -> std::path::PathBuf {
+        crate::platform::home_dir()
+            .join(".orbit-pi")
+            .join("menubar.json")
+    }
+
+    pub fn load() -> Self {
+        std::fs::read_to_string(Self::path())
+            .ok()
+            .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+            .map(|value| Self::from_value(&value))
+            .unwrap_or_default()
+    }
+
+    /// Field by field, falling back to the default, so a partial or
+    /// hand-edited file never switches something off by accident. A threshold
+    /// outside the offered set is ignored for the same reason.
+    fn from_value(value: &serde_json::Value) -> Self {
+        let mut prefs = Self::default();
+        if let Some(on) = value.get("showTitle").and_then(serde_json::Value::as_bool) {
+            prefs.show_title = on;
+        }
+        if let Some(on) = value.get("alerts").and_then(serde_json::Value::as_bool) {
+            prefs.alerts = on;
+        }
+        if let Some(threshold) = value
+            .get("alertThreshold")
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|t| u8::try_from(t).ok())
+            .filter(|t| crate::quota_alerts::THRESHOLDS.contains(t))
+        {
+            prefs.alert_threshold = threshold;
+        }
+        prefs
+    }
+
+    fn to_value(self) -> serde_json::Value {
+        serde_json::json!({
+            "showTitle": self.show_title,
+            "alerts": self.alerts,
+            "alertThreshold": self.alert_threshold,
+        })
+    }
+
+    pub fn persist(self) {
+        let bytes = self.to_value().to_string();
+        if let Err(err) = crate::subagent_file::write_atomic(&Self::path(), bytes.as_bytes()) {
+            eprintln!("Orbit: could not save menu-bar settings: {err}");
+        }
+    }
+}
+
 /// The status item's title beside the icon: the headline window's used
 /// percentage (`62%`). `None` leaves the icon alone — a balance or a quiet
 /// headline has no single number worth a menu-bar slot, and the panel carries
@@ -275,5 +351,18 @@ mod tests {
         // The week holds today and, unless today is Monday, yesterday.
         let monday = local_week_start(now) == today;
         assert_eq!(summary.week.requests, if monday { 2 } else { 3 });
+    }
+
+    #[test]
+    fn prefs_round_trip_and_ignore_junk() {
+        let prefs = Prefs {
+            show_title: false,
+            alerts: false,
+            alert_threshold: 90,
+        };
+        assert_eq!(Prefs::from_value(&prefs.to_value()), prefs);
+        // Missing fields keep their defaults; an unoffered threshold is ignored.
+        let partial = Prefs::from_value(&serde_json::json!({"alertThreshold": 42}));
+        assert_eq!(partial, Prefs::default());
     }
 }

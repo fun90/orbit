@@ -1654,9 +1654,16 @@ floor (`≥ $1.24`). Every quota meter — here and in the top-bar popover — c
 when the provider states the window's length (`windowMs`: Anthropic's named windows, Codex's
 `limit_window_seconds`): "On pace to last until it resets" or "Runs out in 1h 40m at this pace",
 projected from the average rate so far (`quota::pace`) and withheld when the length is unknown,
-the window is used up, or under a twentieth of it has passed. Not yet: threshold alerts, a
-Settings section for what the status item shows, the panel on Windows and Linux, and a quota
-cache on disk for the first seconds after launch. Covered by `menubar.rs` tests for the title,
+the window is used up, or under a twentieth of it has passed. **Usage alerts** post through the
+ordinary notification channels (toast while the window is in front, else banner and sound,
+each obeying its switch) when a window passes the user's threshold (75 / 80 / 90 / 95 %,
+default 80) and again when it runs out — once per level per window per reset, remembered in
+`~/.orbit-pi/quota-alerts.json` so a restart does not repeat them (`quota_alerts::due_alerts`).
+A window without a reset time, an errored report and a held-back reading never alert. With every notification channel off, alerts are held rather than marked posted. Settings →
+General → Usage turns the menu-bar title (macOS) and the alerts on or off and picks the
+threshold; both live in `~/.orbit-pi/menubar.json`. Not yet: the panel on Windows and Linux (a
+tray icon there still opens the menu; the panel would hang above the taskbar and needs a
+bottom-anchored fit, untested off macOS). Covered by `menubar.rs` tests for the title,
 placement, age and spend fold, `quota.rs` tests for pace, the adapter tests for `windowMs`; the
 panel was exercised by hand.
 

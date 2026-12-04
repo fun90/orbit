@@ -108,6 +108,7 @@ mod provider_accounts;
 mod providers;
 mod quota;
 mod quota_hidden;
+mod quota_alerts;
 mod recent_models;
 mod remote_hosts;
 mod remote_sessions;
