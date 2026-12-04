@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Usage shows at launch.** The menu-bar panel, its title and the usage
+  popover start from the last readings instead of staying empty until the
+  first refresh. An older reading is labelled with its time.
+
 - **Usage alerts.** Orbit notifies you when one of your usage limits passes
   a threshold you choose (75, 80, 90 or 95 %) and again when it runs out —
   once per limit until it resets, even across restarts. Alerts use your

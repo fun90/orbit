@@ -57,6 +57,15 @@ impl OrbitApp {
         menubar::status_text(&self.quota.headline(&self.model_provider))
     }
 
+    /// Show the bridge's last readings until this launch's first snapshot
+    /// lands (`quota::load_shared_cache`), so the cards and the menu-bar
+    /// title are not blank. Called once from the app's startup path, not from
+    /// `OrbitApp::new`, which tests use and which must not read the real home
+    /// folder.
+    pub(crate) fn seed_quota_from_shared_cache(&mut self) {
+        self.quota.seed(crate::quota::load_shared_cache());
+    }
+
     /// Post a notification for every quota window that newly passed the
     /// user's threshold or ran out (`quota_alerts::due_alerts`). Called from
     /// the heartbeat; does its work at most every [`ALERT_CHECK_EVERY`].

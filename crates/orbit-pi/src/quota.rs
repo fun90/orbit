@@ -212,6 +212,19 @@ impl QuotaManager {
         peak
     }
 
+    /// Fill in providers with no report yet from `reports` — the readings
+    /// the bridge last served, loaded at launch so the cards and the
+    /// menu-bar title are not blank until the first snapshot lands. A live
+    /// report always wins: this never replaces one. Each keeps its own
+    /// `fetched_at`, so an old one is labelled "As of …" and never alerts.
+    pub fn seed(&mut self, reports: Vec<QuotaReport>) {
+        for report in reports {
+            self.reports
+                .entry(report.provider.clone())
+                .or_insert(report);
+        }
+    }
+
     /// Apply a `quota.list` response. A namespace-level failure marks quota
     /// unsupported; a successful response merges each report by provider id,
     /// so a single-provider refresh does not drop the others.
@@ -292,6 +305,36 @@ pub fn note_should_render(report: &QuotaReport) -> bool {
                 .windows
                 .iter()
                 .any(|window| window.resets_at.is_none()))
+}
+
+/// The reports in the bridge's shared cache
+/// (`~/.orbit-pi/quota-cache.json`, written by
+/// `contrib/orbit-quota-extension`): `{ reports: { <id>: { report } } }`.
+/// Anything unreadable is skipped, entry by entry.
+pub fn shared_cache_reports(value: &Value) -> Vec<QuotaReport> {
+    let Some(entries) = value.get("reports").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    let mut reports: Vec<QuotaReport> = entries
+        .values()
+        .filter_map(|entry| entry.get("report"))
+        .filter_map(QuotaReport::from_value)
+        .collect();
+    reports.sort_by(|a, b| a.provider.cmp(&b.provider));
+    reports
+}
+
+/// Read the bridge's shared cache from disk; empty when it is missing or
+/// unreadable. A few kilobytes, read once at launch.
+pub fn load_shared_cache() -> Vec<QuotaReport> {
+    let path = crate::platform::home_dir()
+        .join(".orbit-pi")
+        .join("quota-cache.json");
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+        .map(|value| shared_cache_reports(&value))
+        .unwrap_or_default()
 }
 
 /// Whether a window will last until it resets at the rate it has been used
@@ -1020,5 +1063,47 @@ mod tests {
         assert_eq!(stale_since(&report, NOW), Some(NOW - STALE_AFTER_MS));
         report.fetched_at = None;
         assert_eq!(stale_since(&report, NOW), None);
+    }
+
+    #[test]
+    fn the_shared_cache_seeds_only_missing_providers() {
+        let cache = json!({
+            "version": 1,
+            "reports": {
+                "anthropic": {"at": 1, "report": {
+                    "provider": "anthropic", "kind": "subscription",
+                    "windows": [{"id": "five_hour", "label": "5-hour", "usedPercent": 84}],
+                    "balances": [], "fetchedAt": 1000
+                }},
+                "deepseek": {"at": 1, "report": {
+                    "provider": "deepseek", "kind": "balance", "windows": [],
+                    "balances": [{"label": "Total", "amount": 2.4, "currency": "USD"}]
+                }},
+                "broken": {"at": 1},
+                "junk": 7
+            }
+        });
+        let reports = shared_cache_reports(&cache);
+        assert_eq!(
+            reports.iter().map(|r| r.provider.as_str()).collect::<Vec<_>>(),
+            ["anthropic", "deepseek"],
+            "unreadable entries are skipped, the rest sorted"
+        );
+        assert_eq!(reports[0].fetched_at, Some(1000), "the reading keeps its own age");
+
+        // A live report already in the manager is never replaced.
+        let mut quota = QuotaManager::new();
+        quota.on_entries(&[json!({
+            "type": "custom", "customType": BRIDGE_ENTRY_TYPE,
+            "data": {"providers": [{
+                "provider": "anthropic", "kind": "subscription",
+                "windows": [{"id": "five_hour", "label": "5-hour", "usedPercent": 12}],
+                "balances": []
+            }]}
+        })]);
+        quota.seed(reports);
+        assert_eq!(quota.report("anthropic").unwrap().windows[0].used_percent, Some(12.));
+        assert!(quota.report("deepseek").is_some());
+        assert!(shared_cache_reports(&json!({"reports": []})).is_empty());
     }
 }

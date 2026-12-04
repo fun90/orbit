@@ -1661,7 +1661,10 @@ default 80) and again when it runs out — once per level per window per reset, 
 `~/.orbit-pi/quota-alerts.json` so a restart does not repeat them (`quota_alerts::due_alerts`).
 A window without a reset time, an errored report and a held-back reading never alert. With every notification channel off, alerts are held rather than marked posted. Settings →
 General → Usage turns the menu-bar title (macOS) and the alerts on or off and picks the
-threshold; both live in `~/.orbit-pi/menubar.json`. Not yet: the panel on Windows and Linux (a
+threshold; both live in `~/.orbit-pi/menubar.json`. At launch the cards and the title start from
+the bridge's shared cache (`quota::load_shared_cache`, seeded from the startup path only, so
+tests never read the real home folder) until the first snapshot lands; a seeded reading keeps
+its `fetchedAt`, so an old one is labelled and never alerts. Not yet: the panel on Windows and Linux (a
 tray icon there still opens the menu; the panel would hang above the taskbar and needs a
 bottom-anchored fit, untested off macOS). Covered by `menubar.rs` tests for the title,
 placement, age and spend fold, `quota.rs` tests for pace, the adapter tests for `windowMs`; the

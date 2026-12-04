@@ -70,6 +70,7 @@ fn shell(cx: &mut App) -> Entity<OrbitApp> {
     // Detect installed editors/terminals for the header "open in" control
     // (off-thread; icons load once).
     app.update(cx, |app, cx| app.detect_open_in_apps(cx));
+    app.update(cx, |app, _| app.seed_quota_from_shared_cache());
     cx.default_global::<Shell>()
         .0
         .borrow_mut()
