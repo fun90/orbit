@@ -1458,7 +1458,7 @@ impl OrbitApp {
                     .rounded(Radius::Medium.px(theme))
                     .border_1()
                     .border_color(theme.hairline())
-                    .bg(theme.code_bg)
+                    .bg(theme.page_fill(theme.code_bg))
                     .p(DynamicSpacing::Base08.px(theme))
                     .font_family(theme::code_font_family())
                     .text_size(theme.code_px(11.))

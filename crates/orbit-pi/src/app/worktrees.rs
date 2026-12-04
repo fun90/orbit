@@ -2007,7 +2007,7 @@ impl OrbitApp {
                         .id("worktree-setup-output")
                         .max_h(px(220.))
                         .overflow_y_scroll()
-                        .bg(theme.background)
+                        .bg(theme.page_fill(theme.background))
                         .border_1()
                         .border_color(theme.hairline())
                         .rounded(Radius::Medium.px(&theme))

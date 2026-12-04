@@ -1730,14 +1730,6 @@ impl Theme {
         self.page_glass_layer(base, self.wallpaper.card_alpha, 0.0, self.overlay.a)
     }
 
-    /// [`Self::on_page_glass_fill`] for a card whose face is a code well (a
-    /// markdown code block): the same frost and lift, topped up to the well's
-    /// contrast floor ([`Self::inspector_well`]) only where the column falls
-    /// short of it.
-    pub fn on_page_glass_code_card(self, base: Hsla) -> Option<Hsla> {
-        self.page_glass_layer(base, self.well_alpha(base), 0.0, self.overlay.a)
-    }
-
     /// A code well inside a page-glass card (a tool call's arguments and
     /// output). The column and the card beneath already cover most of the
     /// picture, so the well adds only what its contrast floor still asks for
@@ -3869,7 +3861,7 @@ mod tests {
             assert!(coverage >= 0.9 - 1e-4, "keeps the card's floor: {coverage}");
             assert!(fill.a < floored.card_fill(floored.surface_secondary).a);
 
-            // A code well, inside a card or as the card, tops the coverage up
+            // A code well inside a card tops the coverage up
             // to its own floor and no further, never the full stacked well.
             for theme in [even, floored] {
                 let code = theme.code_bg;
@@ -3880,10 +3872,6 @@ mod tests {
                 let covered = 1.0 - (1.0 - panel) * (1.0 - card.a) * (1.0 - well.a);
                 assert!(covered >= floor - 1e-4, "well keeps its floor: {covered}");
                 assert!(well.a < theme.inspector_well_with(code, false).a);
-                let block = theme.on_page_glass_code_card(code).unwrap();
-                let covered = 1.0 - (1.0 - panel) * (1.0 - block.a);
-                assert!(covered >= floor - 1e-4, "code card keeps its floor: {covered}");
-                assert!(block.a >= theme.overlay.a - 1e-4, "and the card lift");
             }
 
             for off in [
@@ -3896,7 +3884,6 @@ mod tests {
             ] {
                 assert_eq!(off.on_page_glass_fill(off.surface_secondary), None);
                 assert_eq!(off.on_page_glass_well(off.code_bg), None);
-                assert_eq!(off.on_page_glass_code_card(off.code_bg), None);
             }
         }
     }
