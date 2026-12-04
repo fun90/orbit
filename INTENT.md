@@ -168,7 +168,11 @@ state. The extension path needs no pi patch and degrades to `unsupported` per pr
 for example, has no account-quota API). **Residual:** coverage is per-provider and rate-limited.
 Every session process runs its own copy of the bridge, so reports are cached 60 s in
 `~/.orbit-pi/quota-cache.json` (0600, normalized reports only) and shared by all of them — any
-number of open sessions asks a provider at most once a minute. A provider that answers 429
+number of open sessions asks a provider at most once a minute. The `quota.list` patch Orbit
+applies to pi reads and writes the same file: it runs in the same pi process as the bridge but
+as a separate module, and while it kept only its own memory, Orbit's `quota.list` refresh asked
+Anthropic again seconds after the bridge had, drew the 429, and its error replaced the bridge's
+good reading in the app. A provider that answers 429
 (Anthropic's usage API does) is not asked again for 5 minutes, doubling to 30, across processes;
 meanwhile its last good reading is served with its own `fetchedAt`, and a card whose reading is
 over 10 minutes old says "As of …" (`quota::stale_since`). A provider without a verified adapter reports `unsupported` rather

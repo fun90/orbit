@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Claude usage no longer fails with "HTTP 429".** Every open session
   used to ask Anthropic for usage on its own, often enough to be rate-limited.
-  Sessions now share one reading per provider a minute. If a provider still
+  Sessions — and Orbit's own usage refresh — now share one reading per
+  provider a minute. If a provider still
   answers "too many requests", Orbit waits 5 minutes (up to 30) before
   asking again and keeps showing the last reading, marked "As of" its time
   once it is more than 10 minutes old.

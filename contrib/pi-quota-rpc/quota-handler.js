@@ -1422,7 +1422,12 @@ const ORBIT_QUOTA_BACKOFF_MAX_MS = 30 * 60_000;
  * endpoint (Anthropic's usage API answers 429). Off unless the host opts in,
  * so tests never read or write the real home folder.
  */
-let orbitQuotaSharedCache = false;
+// On here: this copy runs inside pi beside the bridge extension (a separate
+// module with its own memory), and `quota.list` must read the bridge's
+// readings and backoff instead of asking the provider again — asking within
+// seconds of the bridge is exactly what draws Anthropic's 429. The test
+// loader turns it off (`quota-handler.test.mjs`).
+let orbitQuotaSharedCache = true;
 
 async function orbitQuotaCacheFile() {
   const path = await import("node:path");

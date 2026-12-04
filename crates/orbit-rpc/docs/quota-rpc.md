@@ -112,6 +112,9 @@ Query one connected provider, or every provider that pi knows about.
   no usage surface" (render `note`).
 - `error` is optional and, when present, may accompany stale windows. Error
   text must never echo credential material.
+- Orbit's `quota.list` implementation (`contrib/pi-quota-rpc`) shares its
+  60 s report cache and backoff with the bundled bridge through
+  `~/.orbit-pi/quota-cache.json`, so the two never ask a provider twice.
 - A provider that answers 429 is backed off (5 minutes, doubling to 30) and its
   last good report is returned unchanged, `fetchedAt` included, so a client can
   tell a held-back reading from a live one. With no good report yet, the 429
