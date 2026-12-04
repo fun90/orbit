@@ -16,7 +16,9 @@ use gpui::{
 
 use super::session::quota_provider_card;
 use super::*;
-use crate::menubar::{self, Age, PANEL_W};
+use crate::menubar::{self, Age, Spend, SpendSummary, PANEL_W};
+use crate::ui::style::text::num_font;
+use crate::usage::format as usage_format;
 use crate::theme::tokens::{panel, ButtonSize, DynamicSpacing, IconSize, TextSize};
 use crate::tray::PanelAnchor;
 use crate::ui::button::{Button, ButtonVariant, IconButton};
@@ -108,6 +110,9 @@ fn open_panel(shell: Entity<OrbitApp>, anchor: Option<PanelAnchor>, cx: &mut App
         if stale {
             app.quota_refresh(cx);
         }
+        // Spend comes from the Usage page's index of pi's session files; ask
+        // for a fresh scan (rate-limited inside the page; off the UI thread).
+        app.usage.update(cx, |page, cx| page.mark_stale(cx));
     });
 
     let options = WindowOptions {
@@ -146,7 +151,11 @@ pub(crate) struct MenuBarPanel {
     max_h: f32,
     /// The content height the window was last fitted to.
     fitted: Rc<Cell<f32>>,
+    /// The spend fold, kept until the usage index or the day changes: the
+    /// panel repaints with the shell, far more often than either moves.
+    spend: Option<(SpendKey, SpendSummary)>,
     _repaint: Subscription,
+    _usage: Subscription,
     _activation: Subscription,
 }
 
@@ -162,6 +171,9 @@ impl MenuBarPanel {
         // The shell notifies whenever its state moves (a quota snapshot, a
         // refresh finishing); the panel shows that state, so it follows.
         let repaint = cx.observe(&shell, |_, _, cx| cx.notify());
+        // A finished usage scan lands on the Usage page, not the shell.
+        let usage = shell.read(cx).usage.clone();
+        let usage = cx.observe(&usage, |_, _, cx| cx.notify());
         // A click anywhere else takes key status from the panel: that is the
         // outside click that closes it.
         let activation = cx.observe_window_activation(window, |_, window, cx| {
@@ -174,9 +186,37 @@ impl MenuBarPanel {
             focus,
             max_h,
             fitted: Rc::new(Cell::new(max_h)),
+            spend: None,
             _repaint: repaint,
+            _usage: usage,
             _activation: activation,
         }
+    }
+}
+
+/// What a cached [`SpendSummary`] was folded from: the index's scan time and
+/// the local day it was folded on.
+type SpendKey = (i64, i64);
+
+impl MenuBarPanel {
+    /// Today / this week / seven days of spend, or `None` before the first
+    /// usage scan lands.
+    fn spend_summary(&mut self, cx: &App) -> Option<SpendSummary> {
+        let page = self.shell.read(cx).usage.read(cx);
+        let index = page.index()?;
+        let now = chrono::Local::now().timestamp_millis();
+        let key = (
+            index.scanned_at_ms,
+            crate::usage::model::local_day_start(now),
+        );
+        if let Some((cached, summary)) = &self.spend {
+            if *cached == key {
+                return Some(summary.clone());
+            }
+        }
+        let summary = menubar::spend_summary(&index.requests, now);
+        self.spend = Some((key, summary.clone()));
+        Some(summary)
     }
 }
 
@@ -200,6 +240,7 @@ fn dismiss_then(window: &mut Window, cx: &mut App, then: impl FnOnce(&mut App) +
 impl Render for MenuBarPanel {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *theme::get(cx);
+        let spend = self.spend_summary(cx).map(|summary| spend_strip(&summary, theme));
         let shell = self.shell.clone();
         let app = self.shell.read(cx);
 
@@ -379,6 +420,7 @@ impl Render for MenuBarPanel {
             .border_color(theme.border_strong)
             .font_family(theme::ui_font_family())
             .child(header)
+            .children(spend)
             .child(body)
             .child(footer)
             .child(measure);
@@ -397,6 +439,95 @@ impl Render for MenuBarPanel {
             }))
             .child(card)
     }
+}
+
+/// Today and this week's spend beside a seven-day bar strip. Bars plot cost
+/// when any request this week was priced, otherwise tokens, so a run on an
+/// unpriced model still shows its shape.
+fn spend_strip(summary: &SpendSummary, theme: Theme) -> AnyElement {
+    const BAR_H: f32 = 28.;
+    let by_cost = summary.week.priced > 0;
+    let value = |spend: &Spend| {
+        if by_cost {
+            spend.cost_usd
+        } else {
+            spend.tokens as f64
+        }
+    };
+    let peak = summary.days.iter().map(value).fold(0.0_f64, f64::max);
+    let last = summary.days.len() - 1;
+    let bars = div()
+        .flex_none()
+        .h(px(BAR_H))
+        .flex()
+        .items_end()
+        .gap(px(3.))
+        .children(summary.days.iter().enumerate().map(|(slot, day)| {
+            let share = if peak > 0. { value(day) / peak } else { 0. };
+            let fill = if slot == last {
+                theme.accent
+            } else {
+                theme.text_muted.opacity(0.35)
+            };
+            div()
+                .w(px(6.))
+                .h(px((share as f32 * BAR_H).max(2.)))
+                .rounded(px(2.))
+                .bg(fill)
+        }));
+    let period = |label: String, spend: &Spend| {
+        let cost = if spend.priced == 0 {
+            "—".to_string()
+        } else if spend.partial() {
+            tr!(
+                "menubar.cost_floor",
+                cost = usage_format::cost(spend.cost_usd)
+            )
+        } else {
+            usage_format::cost(spend.cost_usd)
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(1.))
+            .child(
+                div()
+                    .text_size(TextSize::XSmall.px(&theme))
+                    .text_color(theme.text_secondary)
+                    .child(label),
+            )
+            .child(
+                div()
+                    .font(num_font())
+                    .text_size(TextSize::Default.px(&theme))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(theme.text_primary)
+                    .child(cost),
+            )
+            .child(
+                div()
+                    .text_size(TextSize::XSmall.px(&theme))
+                    .text_color(theme.text_muted)
+                    .child(tr!(
+                        "menubar.tokens",
+                        count = usage_format::compact(spend.tokens)
+                    )),
+            )
+    };
+    div()
+        .flex_none()
+        .px(DynamicSpacing::Base12.px(&theme))
+        .py(px(10.))
+        .border_b_1()
+        .border_color(theme.hairline())
+        .flex()
+        .items_end()
+        .gap(DynamicSpacing::Base16.px(&theme))
+        .child(period(tr!("menubar.today"), &summary.today))
+        .child(period(tr!("menubar.this_week"), &summary.week))
+        .child(div().flex_1())
+        .child(bars)
+        .into_any_element()
 }
 
 /// "Updated 4m ago" for the header.

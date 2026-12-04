@@ -294,6 +294,45 @@ pub fn note_should_render(report: &QuotaReport) -> bool {
                 .any(|window| window.resets_at.is_none()))
 }
 
+/// Whether a window will last until it resets at the rate it has been used
+/// so far — the "pace" line under a meter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pace {
+    /// At this rate the window still has room when it resets.
+    Lasts,
+    /// At this rate the window is used up this many milliseconds from now,
+    /// before it resets.
+    RunsOut { in_ms: i64 },
+}
+
+/// The pace of `window` at `now_ms`, or `None` when it cannot be told
+/// honestly: no stated window length or reset time, no used fraction, the
+/// window already used up (the meter says so), "now" outside the window, or
+/// too little of the window gone (under a twentieth) for the rate to mean
+/// anything. Assumes the use so far continues at the same average rate — a
+/// projection, which the UI words as one.
+pub fn pace(window: &QuotaWindow, now_ms: i64) -> Option<Pace> {
+    let length = window.window_ms.filter(|ms| *ms > 0)?;
+    let resets_at = window.resets_at?;
+    let used = f64::from(window.fraction()?);
+    if used >= 1.0 {
+        return None;
+    }
+    let elapsed = now_ms - (resets_at - length);
+    if elapsed <= 0 || elapsed > length || elapsed * 20 < length {
+        return None;
+    }
+    if used <= 0.0 {
+        return Some(Pace::Lasts);
+    }
+    let to_full = ((1.0 - used) * elapsed as f64 / used) as i64;
+    if now_ms + to_full >= resets_at {
+        Some(Pace::Lasts)
+    } else {
+        Some(Pace::RunsOut { in_ms: to_full })
+    }
+}
+
 /// Whether a report carries anything the UI can render.
 fn has_something(report: &QuotaReport) -> bool {
     report.has_data() || report.error.is_some() || report.note.is_some()
@@ -840,6 +879,7 @@ mod tests {
             limit: None,
             unit: None,
             resets_at: None,
+            window_ms: None,
         };
         // The ids and labels the bundled adapters emit.
         for (id, label) in [
@@ -908,5 +948,47 @@ mod tests {
             json!({"type":"custom","customType":BRIDGE_ENTRY_TYPE,"data":{"providers":[]}})
         ]));
         assert!(quota.reports().is_empty());
+    }
+
+    fn paced(percent: f32, window_ms: Option<i64>, resets_in: i64) -> QuotaWindow {
+        QuotaWindow {
+            id: "five_hour".into(),
+            label: "5-hour".into(),
+            used_percent: Some(percent),
+            used: None,
+            limit: None,
+            unit: None,
+            resets_at: Some(NOW + resets_in),
+            window_ms,
+        }
+    }
+
+    const NOW: i64 = 1_000_000_000_000;
+    const HOUR: i64 = 3_600_000;
+
+    #[test]
+    fn pace_projects_the_rate_so_far() {
+        // 5-hour window, 2.5h in, 25% used: half the rate needed — lasts.
+        let window = paced(25., Some(5 * HOUR), 5 * HOUR / 2);
+        assert_eq!(pace(&window, NOW), Some(Pace::Lasts));
+        // 1h in, 50% used: full in another hour, three hours before reset.
+        let window = paced(50., Some(5 * HOUR), 4 * HOUR);
+        assert_eq!(pace(&window, NOW), Some(Pace::RunsOut { in_ms: HOUR }));
+        // Nothing used yet.
+        let window = paced(0., Some(5 * HOUR), 3 * HOUR);
+        assert_eq!(pace(&window, NOW), Some(Pace::Lasts));
+    }
+
+    #[test]
+    fn pace_says_nothing_it_cannot_know() {
+        // No stated length.
+        assert_eq!(pace(&paced(50., None, HOUR), NOW), None);
+        // Already used up: the meter says it.
+        assert_eq!(pace(&paced(100., Some(5 * HOUR), HOUR), NOW), None);
+        // Too early in the window (6 minutes of 5 hours).
+        let early = paced(10., Some(5 * HOUR), 5 * HOUR - HOUR / 10);
+        assert_eq!(pace(&early, NOW), None);
+        // A reset already past: the snapshot is stale.
+        assert_eq!(pace(&paced(50., Some(5 * HOUR), -HOUR), NOW), None);
     }
 }

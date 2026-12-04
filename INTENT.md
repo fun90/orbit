@@ -1638,11 +1638,18 @@ superseded walk.
 mark and opens a panel of every connected provider's quota cards (plan, windows with meters and
 reset countdowns, balances, errors) with how long ago the data was fetched, a refresh control,
 and Show Orbit / Usage details / Quit. Data older than five minutes is re-fetched when the panel
-opens. Not yet: pace (whether a window lasts until it resets), cost and token totals, threshold
-alerts, a Settings section for what the status item shows, the panel on Windows and Linux, and a
-quota cache on disk for the first seconds after launch. Covered by `menubar.rs` tests for the
-title, placement and age; the panel was exercised by hand (open, Escape, outside click, the
-icon's toggle, the right-click menu).
+opens. Under the header a spend strip shows today's and this week's cost and tokens (local days,
+the week from Monday) beside a seven-day bar strip, folded from the Usage page's index of pi's
+session files (`menubar::spend_summary`); a period with unpriced requests shows its cost as a
+floor (`≥ $1.24`). Every quota meter — here and in the top-bar popover — carries a **pace** line
+when the provider states the window's length (`windowMs`: Anthropic's named windows, Codex's
+`limit_window_seconds`): "On pace to last until it resets" or "Runs out in 1h 40m at this pace",
+projected from the average rate so far (`quota::pace`) and withheld when the length is unknown,
+the window is used up, or under a twentieth of it has passed. Not yet: threshold alerts, a
+Settings section for what the status item shows, the panel on Windows and Linux, and a quota
+cache on disk for the first seconds after launch. Covered by `menubar.rs` tests for the title,
+placement, age and spend fold, `quota.rs` tests for pace, the adapter tests for `windowMs`; the
+panel was exercised by hand.
 
 Open: migrating the remaining surfaces (the settings page's toolbars / cards / controls, transcript inner content, the modal bodies' inner text, the remaining sub-10px / 17px+ type, and off-scale radii) onto the D11 tokens; drawn scrollbars (gpui 0.2.2 draws none); on-device scroll-perf measurement; stream veil + an explicit ≤8.3 Hz streaming commit pipeline; screen-reader labeling (gpui 0.2.2 exposes no accessibility tree); richer per-tool renderers (bash/thinking are dedicated, the rest generic).
 

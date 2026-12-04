@@ -9,6 +9,7 @@ use orbit_rpc::QuotaReport;
 
 use crate::quota::QuotaHeadline;
 use crate::tray::PanelAnchor;
+use crate::usage::model::{local_day_start, local_week_start, UsageRecord};
 
 /// The panel's fixed width, in points.
 pub const PANEL_W: f32 = 340.;
@@ -71,6 +72,73 @@ pub fn freshest_age(reports: &[&QuotaReport], now_ms: i64) -> Option<Age> {
     })
 }
 
+/// Spend over one period, from pi's own per-request records.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Spend {
+    pub requests: u64,
+    pub tokens: u64,
+    /// Sum of the costs pi recorded.
+    pub cost_usd: f64,
+    /// Requests that carried a cost. Fewer than `requests` means the cost is
+    /// a floor (a model with no price table), and the UI says so.
+    pub priced: u64,
+}
+
+impl Spend {
+    fn add(&mut self, record: &UsageRecord) {
+        self.requests += 1;
+        self.tokens += record.tokens.total;
+        if let Some(cost) = record.cost_usd {
+            self.cost_usd += cost;
+            self.priced += 1;
+        }
+    }
+
+    /// Whether some requests carried no cost, so `cost_usd` is a floor.
+    pub fn partial(&self) -> bool {
+        self.priced < self.requests
+    }
+}
+
+/// How many days the panel's bar strip covers, today last.
+pub const SPEND_DAYS: usize = 7;
+
+/// Today, this week (from Monday, local time) and the last [`SPEND_DAYS`]
+/// local days, today last.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SpendSummary {
+    pub today: Spend,
+    pub week: Spend,
+    pub days: [Spend; SPEND_DAYS],
+}
+
+/// Fold `records` into a [`SpendSummary`] for `now_ms`. Day edges are local
+/// midnights, found by stepping back one millisecond from each, so a DST day
+/// keeps its real length.
+pub fn spend_summary(records: &[UsageRecord], now_ms: i64) -> SpendSummary {
+    let today = local_day_start(now_ms);
+    let week = local_week_start(now_ms);
+    let mut starts = [today; SPEND_DAYS];
+    for slot in (0..SPEND_DAYS - 1).rev() {
+        starts[slot] = local_day_start(starts[slot + 1] - 1);
+    }
+    let mut summary = SpendSummary::default();
+    for record in records.iter().filter(|record| record.ts_ms <= now_ms) {
+        let ts = record.ts_ms;
+        if ts >= today {
+            summary.today.add(record);
+        }
+        if ts >= week {
+            summary.week.add(record);
+        }
+        if ts >= starts[0] {
+            let slot = starts.iter().rposition(|start| ts >= *start).unwrap_or(0);
+            summary.days[slot].add(record);
+        }
+    }
+    summary
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -85,6 +153,7 @@ mod tests {
             limit: None,
             unit: None,
             resets_at: None,
+            window_ms: None,
         }
     }
 
@@ -162,5 +231,49 @@ mod tests {
             Some(Age::Now),
             "a clock skewed ahead never reads as negative"
         );
+    }
+
+    fn spent(ts_ms: i64, cost: Option<f64>) -> UsageRecord {
+        use crate::usage::model::{Outcome, TokenCounts};
+        UsageRecord {
+            ts_ms,
+            session: 0,
+            model: 0,
+            tokens: TokenCounts {
+                total: 1_000,
+                ..Default::default()
+            },
+            reasoning: None,
+            cost_usd: cost,
+            duration_ms: None,
+            outcome: Outcome::Stop,
+        }
+    }
+
+    #[test]
+    fn spend_splits_today_week_and_days() {
+        let now = local_day_start(chrono::Local::now().timestamp_millis()) + 12 * 3_600_000;
+        let today = local_day_start(now);
+        let yesterday = local_day_start(today - 1);
+        let long_ago = today - 40 * 86_400_000;
+        let records = [
+            spent(today + 1_000, Some(1.25)),
+            spent(today + 2_000, None),
+            spent(yesterday + 1_000, Some(0.5)),
+            spent(long_ago, Some(9.0)),
+            // A clock-skewed record from the future is not today's spend.
+            spent(now + 3_600_000, Some(100.0)),
+        ];
+        let summary = spend_summary(&records, now);
+        assert_eq!(summary.today.requests, 2);
+        assert_eq!(summary.today.tokens, 2_000);
+        assert!((summary.today.cost_usd - 1.25).abs() < 1e-9);
+        assert!(summary.today.partial(), "one request had no price");
+        assert_eq!(summary.days[SPEND_DAYS - 1], summary.today);
+        assert_eq!(summary.days[SPEND_DAYS - 2].requests, 1);
+        assert!(summary.days.iter().map(|d| d.requests).sum::<u64>() == 3);
+        // The week holds today and, unless today is Monday, yesterday.
+        let monday = local_week_start(now) == today;
+        assert_eq!(summary.week.requests, if monday { 2 } else { 3 });
     }
 }

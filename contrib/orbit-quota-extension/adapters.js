@@ -74,6 +74,11 @@ const orbitQuotaWindow = (id, label, opts) => {
   if (spec.limit != null && isFinite(spec.limit)) window.limit = spec.limit;
   if (spec.unit) window.unit = spec.unit;
   if (spec.resetsAt != null) window.resetsAt = spec.resetsAt;
+  // Only a length the provider states (a field named by its length, or a
+  // reported duration); the UI's pace estimate depends on it being true.
+  if (spec.windowMs != null && isFinite(spec.windowMs) && spec.windowMs > 0) {
+    window.windowMs = spec.windowMs;
+  }
   return window;
 };
 
@@ -229,19 +234,23 @@ async function orbitQuotaAnthropic(id) {
   if (!r.ok) return { kind: "subscription", error: orbitQuotaHttpError(r.status) };
   const d = r.body || {};
   const windows = [];
-  const push = (id2, label, node) => {
+  // The API names each rolling window by its length (`five_hour`,
+  // `seven_day*`), so that length is the provider's own statement.
+  const push = (id2, label, node, windowMs) => {
     if (!node || typeof node !== "object") return;
     windows.push(
       orbitQuotaWindow(id2, label, {
         usedPercent: orbitQuotaNumber(node.utilization),
         resetsAt: orbitQuotaReset(node.resets_at),
+        windowMs,
       }),
     );
   };
-  push("five_hour", "5-hour", d.five_hour);
-  push("seven_day", "Weekly", d.seven_day);
-  push("seven_day_opus", "Weekly (Opus)", d.seven_day_opus);
-  push("seven_day_sonnet", "Weekly (Sonnet)", d.seven_day_sonnet);
+  const WEEK_MS = 7 * 24 * 3_600_000;
+  push("five_hour", "5-hour", d.five_hour, 5 * 3_600_000);
+  push("seven_day", "Weekly", d.seven_day, WEEK_MS);
+  push("seven_day_opus", "Weekly (Opus)", d.seven_day_opus, WEEK_MS);
+  push("seven_day_sonnet", "Weekly (Sonnet)", d.seven_day_sonnet, WEEK_MS);
   if (Array.isArray(d.limits)) {
     for (const limit of d.limits) {
       if (!limit || !limit.kind || limit.kind === "session" || limit.kind === "weekly_all") continue;
@@ -300,8 +309,13 @@ async function orbitQuotaCodex(id) {
     if (resetsAt == null && node.reset_after_seconds != null) {
       resetsAt = Date.now() + Number(node.reset_after_seconds) * 1000;
     }
+    const seconds = orbitQuotaNumber(node.limit_window_seconds);
     windows.push(
-      orbitQuotaWindow(id2, label, { usedPercent: orbitQuotaNumber(node.used_percent), resetsAt }),
+      orbitQuotaWindow(id2, label, {
+        usedPercent: orbitQuotaNumber(node.used_percent),
+        resetsAt,
+        windowMs: seconds != null && seconds > 0 ? seconds * 1000 : undefined,
+      }),
     );
   };
   add("primary", orbitQuotaCodexLabel(rl.primary_window, "5-hour"), rl.primary_window);

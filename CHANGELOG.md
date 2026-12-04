@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Pace and spend in the usage panel.** Quota meters now say whether
+  you'll last until the limit resets at your current rate, or roughly when
+  you'll run out ("Runs out in 1h 40m at this pace"). This shows for
+  Claude and ChatGPT (Codex) limits, in the menu-bar panel and the top-bar
+  usage popover alike. The menu-bar panel also shows today's and this
+  week's cost and tokens with a seven-day bar strip.
+
 - **Usage in the menu bar (macOS).** The menu-bar icon now shows your
   headline quota beside it (for example `62%`). Click it for a panel with
   every connected provider's usage windows, reset countdowns and balances,

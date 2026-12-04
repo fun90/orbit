@@ -1029,3 +1029,37 @@ test("Codex labels each window by its length, not its slot", async () => {
     },
   );
 });
+
+test("a window carries its length only when the provider states it", async () => {
+  await withAuth(
+    { "openai-codex": { type: "oauth", access: "t", refresh: "r" } },
+    async () => {
+      globalThis.fetch = jsonFetch({
+        rate_limit: {
+          primary_window: { used_percent: 9, limit_window_seconds: 18000 },
+          // No length reported: no length invented.
+          secondary_window: { used_percent: 47 },
+        },
+      });
+      const report = await quotaReport("openai-codex");
+      assert.deepEqual(report.windows.map((w) => w.windowMs), [18_000_000, undefined]);
+    },
+  );
+  await withAuth(
+    { anthropic: { type: "oauth", access: "t", refresh: "r" } },
+    async () => {
+      globalThis.fetch = jsonFetch({
+        five_hour: { utilization: 40 },
+        seven_day: { utilization: 10 },
+      });
+      const report = await quotaReport("anthropic");
+      assert.deepEqual(
+        report.windows.map((w) => [w.id, w.windowMs]),
+        [
+          ["five_hour", 5 * 3_600_000],
+          ["seven_day", 7 * 24 * 3_600_000],
+        ],
+      );
+    },
+  );
+});

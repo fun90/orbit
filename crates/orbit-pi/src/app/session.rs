@@ -4272,12 +4272,21 @@ fn quota_amount(value: f64) -> String {
 /// stale, so both fall back to the absolute local time the Settings card
 /// shows. `now_ms` is injected to keep the label a pure function.
 fn quota_reset_hint(resets_at: i64, now_ms: i64) -> String {
+    let remaining = resets_at.saturating_sub(now_ms);
+    match quota_duration_hint(remaining) {
+        Some(hint) => tr!("session.resets_in", hint = hint),
+        None => tr!("session.resets_at", time = format_epoch_ms(resets_at)),
+    }
+}
+
+/// A span from now as a short countdown (`in 3h 12m`), or `None` when it is
+/// in the past or a week or more away — where a countdown stops helping.
+fn quota_duration_hint(remaining: i64) -> Option<String> {
     const MINUTE: i64 = 60_000;
     const HOUR: i64 = 60 * MINUTE;
     const DAY: i64 = 24 * HOUR;
-    let remaining = resets_at.saturating_sub(now_ms);
     let hint = if remaining <= 0 {
-        return tr!("session.resets_at", time = format_epoch_ms(resets_at));
+        return None;
     } else if remaining < MINUTE {
         tr!("session.in_lt_1m")
     } else if remaining < HOUR {
@@ -4299,9 +4308,29 @@ fn quota_reset_hint(resets_at: i64, now_ms: i64) -> String {
             tr!("session.in_days_hours", days = days, hours = hours)
         }
     } else {
-        return tr!("session.resets_at", time = format_epoch_ms(resets_at));
+        return None;
     };
-    tr!("session.resets_in", hint = hint)
+    Some(hint)
+}
+
+/// The pace line under a meter: whether the window lasts until it resets at
+/// the rate used so far. `None` when the provider gave too little to tell
+/// (see [`crate::quota::pace`]).
+fn quota_pace_line(window: &orbit_rpc::QuotaWindow, now_ms: i64, theme: Theme) -> Option<AnyElement> {
+    let (text, color) = match crate::quota::pace(window, now_ms)? {
+        crate::quota::Pace::Lasts => (tr!("session.pace_lasts"), theme.text_secondary),
+        crate::quota::Pace::RunsOut { in_ms } => (
+            tr!("session.pace_runs_out", hint = quota_duration_hint(in_ms)?),
+            theme.warning,
+        ),
+    };
+    Some(
+        div()
+            .text_size(TextSize::XSmall.px(&theme))
+            .text_color(color)
+            .child(text)
+            .into_any_element(),
+    )
 }
 
 /// One provider card in the top-bar quota popover: a raised block carrying
@@ -4425,16 +4454,17 @@ pub(super) fn quota_provider_card(
                 None,
             ));
         }
+        let now_ms = chrono::Local::now().timestamp_millis();
         if let Some(resets_at) = window.resets_at {
             row = row.child(
                 div()
                     .text_size(TextSize::XSmall.px(&theme))
                     .text_color(theme.text_secondary)
-                    .child(quota_reset_hint(
-                        resets_at,
-                        chrono::Local::now().timestamp_millis(),
-                    )),
+                    .child(quota_reset_hint(resets_at, now_ms)),
             );
+        }
+        if let Some(pace) = quota_pace_line(window, now_ms, theme) {
+            row = row.child(pace);
         }
         block = block.child(row);
     }
