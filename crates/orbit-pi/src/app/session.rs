@@ -1,13 +1,13 @@
 use super::composer_ops::CompletionIntent;
 use super::mcp_ui::QuotaPopupTab;
 use super::*;
-use crate::ui::button::{Button, ButtonVariant};
 use crate::context_meter::context_ring;
 use crate::quota::{canonical_provider, is_five_hour_window, note_should_render, QuotaHeadline};
 use crate::theme::tokens::{
     panel, popover, ButtonSize, DynamicSpacing, IconSize, Radius, StyledExt, TextSize,
 };
 use crate::ui::button::IconButton;
+use crate::ui::button::{Button, ButtonVariant};
 use crate::ui::button::{ButtonGroup, SegmentFill};
 use crate::ui::feedback::{progress_bar, ProgressSize, ProgressTrack};
 use crate::ui::popover::PopoverExt;
@@ -2478,12 +2478,7 @@ impl OrbitApp {
             // A committed rename confirms itself with a check that pops in
             // beside the new title.
             .children(rename_saved.then(|| Self::rename_check(theme, cx)))
-            .children(self.generate_title_button(
-                "sess-generate-title",
-                theme,
-                this.clone(),
-                None,
-            ))
+            .children(self.generate_title_button("sess-generate-title", theme, this.clone(), None))
             .child(
                 IconButton::new("sess-edit-title", "icons/pencil.svg")
                     .tip(tr!("explorer.rename"))
@@ -2795,7 +2790,11 @@ impl OrbitApp {
                     .children(no_session)
                     .children(name_block),
             )
-            .child(environment.border_t_1().border_color(theme.hairline_subtle()))
+            .child(
+                environment
+                    .border_t_1()
+                    .border_color(theme.hairline_subtle()),
+            )
             .child(model_section)
             .child(context_section)
             .children(activity_section)
@@ -3109,6 +3108,7 @@ impl OrbitApp {
         // same reason the model picker's list carries its own `max_h`).
         // Ordinary children keep it independent of measured-layout sizing.
         let header_h = ButtonSize::Medium.height(&theme) + px(21.);
+        let now = chrono::Local::now().timestamp_millis();
         let body_max_h = px(QUOTA_POPOVER_MAX_H) - header_h;
         let body: AnyElement = match tab {
             QuotaPopupTab::Providers => {
@@ -3123,16 +3123,21 @@ impl OrbitApp {
                     .flex_col()
                     .gap(DynamicSpacing::Base08.px(&theme))
                     .children(visible.iter().map(|report| {
-                        quota_provider_card(
+                        // The panel's cards, painted full: the popover opens
+                        // many times a day, so the fill does not replay.
+                        super::menubar_ui::usage_card(
                             self,
                             report,
-                            theme,
+                            self.menubar_prefs.alert_threshold,
+                            now,
                             false,
                             Some(self.quota_visibility_button(
                                 canonical_provider(&report.provider),
                                 false,
                                 cx,
                             )),
+                            false,
+                            theme,
                         )
                     }));
                 if !hidden_reports.is_empty() {
@@ -3261,8 +3266,8 @@ impl OrbitApp {
             )
             .child(
                 Button::keyed("quota-empty-mcp", ButtonVariant::Primary)
-.size(ButtonSize::Compact)
-.render(&theme)
+                    .size(ButtonSize::Compact)
+                    .render(&theme)
                     .debug_selector(|| "quota-empty-mcp".to_string())
                     .on_mouse_up(MouseButton::Left, move |_, _, cx| {
                         this.update(cx, |app, cx| {
@@ -3325,16 +3330,19 @@ impl OrbitApp {
                 div()
                     .w_full()
                     .opacity(HIDDEN_CARD_DIM)
-                    .child(quota_provider_card(
+                    .child(super::menubar_ui::usage_card(
                         self,
                         report,
-                        theme,
+                        self.menubar_prefs.alert_threshold,
+                        chrono::Local::now().timestamp_millis(),
                         true,
                         Some(self.quota_visibility_button(
                             canonical_provider(&report.provider),
                             true,
                             cx,
                         )),
+                        false,
+                        theme,
                     ))
             }));
         }
@@ -4246,7 +4254,7 @@ impl OrbitApp {
 /// The used fraction at which a quota meter turns `warning`.
 const QUOTA_WARN_FRACTION: f32 = 0.75;
 
-fn quota_tint(fraction: f32, theme: Theme) -> Hsla {
+pub(super) fn quota_tint(fraction: f32, theme: Theme) -> Hsla {
     if fraction >= 0.9 {
         theme.error
     } else if fraction >= QUOTA_WARN_FRACTION {
@@ -4258,7 +4266,7 @@ fn quota_tint(fraction: f32, theme: Theme) -> Hsla {
 
 /// Amount text for the quota surfaces: whole amounts drop the decimals so a
 /// balance reads `110 CNY`, not `110.00 CNY`.
-fn quota_amount(value: f64) -> String {
+pub(super) fn quota_amount(value: f64) -> String {
     if value.fract() == 0.0 {
         format!("{value:.0}")
     } else {
@@ -4271,13 +4279,22 @@ fn quota_amount(value: f64) -> String {
 /// Past a week the countdown stops helping, and a timestamp in the past is
 /// stale, so both fall back to the absolute local time the Settings card
 /// shows. `now_ms` is injected to keep the label a pure function.
-fn quota_reset_hint(resets_at: i64, now_ms: i64) -> String {
+pub(super) fn quota_reset_hint(resets_at: i64, now_ms: i64) -> String {
+    let remaining = resets_at.saturating_sub(now_ms);
+    match quota_duration_hint(remaining) {
+        Some(hint) => tr!("session.resets_in", hint = hint),
+        None => tr!("session.resets_at", time = format_epoch_ms(resets_at)),
+    }
+}
+
+/// A span from now as a short countdown (`in 3h 12m`), or `None` when it is
+/// in the past or a week or more away — where a countdown stops helping.
+fn quota_duration_hint(remaining: i64) -> Option<String> {
     const MINUTE: i64 = 60_000;
     const HOUR: i64 = 60 * MINUTE;
     const DAY: i64 = 24 * HOUR;
-    let remaining = resets_at.saturating_sub(now_ms);
     let hint = if remaining <= 0 {
-        return tr!("session.resets_at", time = format_epoch_ms(resets_at));
+        return None;
     } else if remaining < MINUTE {
         tr!("session.in_lt_1m")
     } else if remaining < HOUR {
@@ -4299,9 +4316,33 @@ fn quota_reset_hint(resets_at: i64, now_ms: i64) -> String {
             tr!("session.in_days_hours", days = days, hours = hours)
         }
     } else {
-        return tr!("session.resets_at", time = format_epoch_ms(resets_at));
+        return None;
     };
-    tr!("session.resets_in", hint = hint)
+    Some(hint)
+}
+
+/// The pace line under a meter: whether the window lasts until it resets at
+/// the rate used so far. `None` when the provider gave too little to tell
+/// (see [`crate::quota::pace`]).
+fn quota_pace_line(
+    window: &orbit_rpc::QuotaWindow,
+    now_ms: i64,
+    theme: Theme,
+) -> Option<AnyElement> {
+    let (text, color) = match crate::quota::pace(window, now_ms)? {
+        crate::quota::Pace::Lasts => (tr!("session.pace_lasts"), theme.text_secondary),
+        crate::quota::Pace::RunsOut { in_ms } => (
+            tr!("session.pace_runs_out", hint = quota_duration_hint(in_ms)?),
+            theme.warning,
+        ),
+    };
+    Some(
+        div()
+            .text_size(TextSize::XSmall.px(&theme))
+            .text_color(color)
+            .child(text)
+            .into_any_element(),
+    )
 }
 
 /// One provider card in the top-bar quota popover: a raised block carrying
@@ -4310,7 +4351,7 @@ fn quota_reset_hint(resets_at: i64, now_ms: i64) -> String {
 /// the normalized report carries (windows, balances, note, error) and names
 /// the provider by id only, never a bespoke label. `action` is the caller's
 /// hide/show toggle, dropped into the header's trailing edge.
-fn quota_provider_card(
+pub(super) fn quota_provider_card(
     app: &OrbitApp,
     report: &QuotaReport,
     theme: Theme,
@@ -4425,16 +4466,17 @@ fn quota_provider_card(
                 None,
             ));
         }
+        let now_ms = chrono::Local::now().timestamp_millis();
         if let Some(resets_at) = window.resets_at {
             row = row.child(
                 div()
                     .text_size(TextSize::XSmall.px(&theme))
                     .text_color(theme.text_secondary)
-                    .child(quota_reset_hint(
-                        resets_at,
-                        chrono::Local::now().timestamp_millis(),
-                    )),
+                    .child(quota_reset_hint(resets_at, now_ms)),
             );
+        }
+        if let Some(pace) = quota_pace_line(window, now_ms, theme) {
+            row = row.child(pace);
         }
         block = block.child(row);
     }
@@ -4471,6 +4513,18 @@ fn quota_provider_card(
         );
     }
 
+    // A held-back reading (the provider rate-limited the bridge, or no
+    // session is running) says when it was taken instead of passing as live.
+    if let Some(fetched) =
+        crate::quota::stale_since(report, chrono::Local::now().timestamp_millis())
+    {
+        block = block.child(
+            div()
+                .text_size(TextSize::XSmall.px(&theme))
+                .text_color(theme.text_muted)
+                .child(tr!("session.quota_as_of", time = format_epoch_ms(fetched))),
+        );
+    }
     if let Some(error) = &report.error {
         block = block.child(
             div()

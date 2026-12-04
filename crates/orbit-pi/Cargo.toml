@@ -128,6 +128,18 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
     "NSStatusBarButton",
     "NSStatusItem",
     "NSView",
+    # The usage panel under the status item (`tray::macos`): which click it
+    # was (`NSEvent`), the item's frame and display (`NSWindow`, `NSScreen`),
+    # the title beside the icon (`NSCell`'s image position), and pinning the
+    # panel's top edge while it fits its content.
+    "NSCell",
+    "NSEvent",
+    # Monospaced digits for the percentage beside the menu-bar dial, so the
+    # item does not shuffle as the reading ticks.
+    "NSFont",
+    "NSFontDescriptor",
+    "NSScreen",
+    "NSWindow",
     # Clipboard screenshots (`platform::clipboard_image_png`). macOS puts a
     # TIFF on the pasteboard, which GPUI skips once it has also found text.
     "NSPasteboard",
@@ -153,7 +165,12 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
     "NSProcessInfo",
     "NSString",
     "NSURL",
+    # `NSScreenNumber` in a screen's device description is an `NSNumber`.
+    "NSValue",
 ] }
+# The usage panel reads its own NSWindow through GPUI's window handle to pin
+# its top edge (`tray::fit_panel_height`); the same 0.6 gpui links.
+raw-window-handle = "0.6"
 # App-attributed notification banners: `UNUserNotificationCenter` is the only
 # supported API — `osascript` banners belong to Script Editor, and the
 # deprecated `NSUserNotification` is not exposed by objc2-app-kit. Same

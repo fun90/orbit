@@ -70,13 +70,31 @@ fn shell(cx: &mut App) -> Entity<OrbitApp> {
     // Detect installed editors/terminals for the header "open in" control
     // (off-thread; icons load once).
     app.update(cx, |app, cx| app.detect_open_in_apps(cx));
+    app.update(cx, |app, _| app.seed_quota_from_shared_cache());
     cx.default_global::<Shell>()
         .0
         .borrow_mut()
         .replace(app.clone());
     spawn_heartbeat(cx, &app);
+    spawn_tray_listener(cx);
     spawn_backdrop_clock(cx, &app);
     app
+}
+
+/// Act on a tray click as soon as it lands, instead of on the next heartbeat
+/// (up to 250 ms later while Orbit idles in the background). The heartbeat
+/// still drains the same queue, so a click is never lost if this ends.
+fn spawn_tray_listener(cx: &mut App) {
+    use futures::StreamExt as _;
+    let mut clicks = tray::subscribe();
+    cx.spawn(async move |cx: &mut AsyncApp| {
+        while clicks.next().await.is_some() {
+            if cx.update(handle_tray_events).is_err() {
+                return;
+            }
+        }
+    })
+    .detach();
 }
 
 /// Open the main window, rendering the parked shell when there is one.
@@ -266,13 +284,22 @@ fn handle_tray_events(cx: &mut App) {
                 }
             }
             TrayEvent::Quit => request_quit(cx),
+            TrayEvent::TogglePanel(anchor) => {
+                let parked = cx
+                    .try_global::<Shell>()
+                    .and_then(|shell| shell.0.borrow().clone());
+                if let Some(app) = parked {
+                    crate::app::menubar_ui::toggle_menu_bar_panel(app, anchor, cx);
+                }
+            }
         }
     }
 }
 
 /// Bring the main window back: show the hidden one (Windows), or open a new
 /// one onto the parked shell when it was closed (macOS).
-fn reveal(cx: &mut App) -> Option<gpui::AnyWindowHandle> {
+pub(crate) fn reveal(cx: &mut App) -> Option<gpui::AnyWindowHandle> {
+    crate::app::menubar_ui::close_menu_bar_panel(cx);
     if let Some(window) = cx.windows().into_iter().next() {
         window
             .update(cx, |_, window, _| {
@@ -303,6 +330,11 @@ fn spawn_heartbeat(cx: &mut App, app: &Entity<OrbitApp>) {
             // here means the app is going away and there is nothing to tick.
             let Ok(beat) = heartbeat.update(cx, |app: &mut OrbitApp, cx| {
                 let on_screen = app.tick(cx);
+                // The headline quota beside the menu-bar icon and in its dial;
+                // an unchanged reading costs nothing (the backend compares
+                // before touching AppKit).
+                tray::set_status(app.menu_bar_status().as_deref(), app.menu_bar_fraction());
+                app.check_quota_alerts();
                 Beat {
                     on_screen,
                     any: on_screen || app.background_run_live(),
@@ -380,7 +412,8 @@ fn spawn_backdrop_clock(cx: &mut App, app: &Entity<OrbitApp>) {
             // screen asks for nothing.
             let delay = crate::backdrop::frame_interval();
             Timer::after(delay).await;
-            let Ok(moving) = field.update(cx, |app: &mut OrbitApp, cx| app.tick_backdrop(cx)) else {
+            let Ok(moving) = field.update(cx, |app: &mut OrbitApp, cx| app.tick_backdrop(cx))
+            else {
                 return;
             };
             if !moving {

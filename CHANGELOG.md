@@ -7,6 +7,72 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **The menu-bar icon is a live dial (macOS).** While a quota window is
+  being tracked, the status item draws a small 270° dial filled to the
+  headline window's use, in the menu bar's own ink, with the percentage
+  beside it in fixed-width digits so the item does not shift as it ticks.
+  With no window to gauge (a balance, or no reading yet) it keeps the Orbit
+  mark rather than an empty ring that would read as 0%.
+
+- **The in-app usage popover uses the new cards.** The top-bar usage
+  popover now shows the same dial, segmented bars, norm line and balance
+  cards as the menu-bar panel (painted full, since it opens often), with
+  its hide toggle on each card. Long names and captions wrap instead of
+  being cut off, and narrow bars use fewer, wider cells.
+
+- **A redesigned menu-bar panel (macOS).** The usage panel now has two tabs and
+  opens on Providers.
+  **Overview** shows today's and this week's cost, tokens and requests, the
+  last seven days as columns of cells labelled by weekday (with the peak
+  day's figure), every provider's 5-hour session limit (named, with its reset)
+  as a segmented bar marked with today's norm, and this week's spend by provider — all filling in
+  together when the tab opens. **Providers** gives each provider a card with
+  its session limit on a dial, and the session and its longer limits
+  (weekly, monthly) as segmented bars, the 5-hour bar first, which fill in when the panel opens. Each bar marks
+  **today's norm** — how much of the limit even use would have spent by now —
+  and the card says how you stand against it ("45% to spare", "+9% over the
+  norm"). Providers that report a balance
+  instead of a limit (DeepSeek, Moonshot) get the same dial card: the
+  balance in the dial, the ring split by what it is made of (Granted /
+  Topped up, Voucher / Cash), and a bar per part with its amount. A badge appears only when it matters: Running
+  low, Limit reached or Error. The
+  header has a dot that shows whether Orbit is live (a pi session is running
+  and readings update) or offline (showing the last readings). Settings →
+  General → Usage can pin the menu-bar percentage to one provider instead of
+  the one your current model uses.
+
+- **Usage shows at launch.** The menu-bar panel, its title and the usage
+  popover start from the last readings instead of staying empty until the
+  first refresh. An older reading is labelled with its time.
+
+- **Usage alerts.** Orbit notifies you when one of your usage limits passes
+  a threshold you choose (75, 80, 90 or 95 %) and again when it runs out —
+  once per limit until it resets, even across restarts. Alerts use your
+  notification settings. Settings → General → Usage also lets you hide the
+  percentage beside the menu-bar icon.
+
+- **Claude usage no longer fails with "HTTP 429".** Every open session
+  used to ask Anthropic for usage on its own, often enough to be rate-limited.
+  Sessions — and Orbit's own usage refresh — now share one reading per
+  provider a minute. If a provider still
+  answers "too many requests", Orbit waits 5 minutes (up to 30) before
+  asking again and keeps showing the last reading, marked "As of" its time
+  once it is more than 10 minutes old.
+
+- **Pace and spend in the usage panel.** Quota meters now say whether
+  you'll last until the limit resets at your current rate, or roughly when
+  you'll run out ("Runs out in 1h 40m at this pace"). This shows for
+  Claude and ChatGPT (Codex) limits, in the menu-bar panel and the top-bar
+  usage popover alike. The menu-bar panel also shows today's and this
+  week's cost and tokens with a seven-day bar strip.
+
+- **Usage in the menu bar (macOS).** The menu-bar icon now shows your
+  headline quota beside it (for example `62%`). Click it for a panel with
+  every connected provider's usage windows, reset countdowns and balances,
+  how long ago they were fetched, and a refresh button. It opens over any
+  app, even with Orbit's window closed. Right-click the icon for the old
+  Show Orbit / New task / Quit menu.
+
 - **Usage for every provider account.** Extra accounts of a provider (for
   example a second Claude or ChatGPT sign-in) now show their own usage in the
   top-bar usage popover, the pill and the account's provider row, instead of

@@ -1832,7 +1832,7 @@ impl OrbitApp {
     /// Deliver a background notification through every enabled channel.
     /// While the window is frontmost the banner and sound stay quiet — the
     /// in-app toast carries the event instead.
-    fn post_notification(
+    pub(super) fn post_notification(
         &mut self,
         session: Option<&Path>,
         title: Option<&str>,

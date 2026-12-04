@@ -165,8 +165,17 @@ amounts cross the boundary — never a token, key, or account id.
 **Rationale:** the same reasoning as D7 — credential storage and refresh already live in pi, so
 a Rust re-implementation would fork the source of truth and risk leaking secrets into GPUI
 state. The extension path needs no pi patch and degrades to `unsupported` per provider (Gemini,
-for example, has no account-quota API). **Residual:** coverage is per-provider and rate-limited;
-a report is cached 60 s, and a provider without a verified adapter reports `unsupported` rather
+for example, has no account-quota API). **Residual:** coverage is per-provider and rate-limited.
+Every session process runs its own copy of the bridge, so reports are cached 60 s in
+`~/.orbit-pi/quota-cache.json` (0600, normalized reports only) and shared by all of them — any
+number of open sessions asks a provider at most once a minute. The `quota.list` patch Orbit
+applies to pi reads and writes the same file: it runs in the same pi process as the bridge but
+as a separate module, and while it kept only its own memory, Orbit's `quota.list` refresh asked
+Anthropic again seconds after the bridge had, drew the 429, and its error replaced the bridge's
+good reading in the app. A provider that answers 429
+(Anthropic's usage API does) is not asked again for 5 minutes, doubling to 30, across processes;
+meanwhile its last good reading is served with its own `fetchedAt`, and a card whose reading is
+over 10 minutes old says "As of …" (`quota::stale_since`). A provider without a verified adapter reports `unsupported` rather
 than an invented number. An extra provider account (`<provider>~<slug>`, D21) is metered by its
 base provider's adapter with the alias's own credential, so each account reports separately.
 
@@ -600,6 +609,30 @@ or the top-bar Subagents chip, which appears once the session has an entry.
 `DockHeader` callback that injected one is gone. A subagent's response is never filed under the
 review section (#190). Closing the last entry hides the dock instead of falling back to Review.
 Supersedes the tabbed right pane described in the D24-era status notes.
+
+### D26 — The menu-bar usage panel is a GPUI `PopUp` window, not an AppKit popover
+
+**Choice:** a primary click on the macOS status item opens a panel of the provider quota cards
+under it; a secondary click (right button or Control-click) keeps the Show / New task / Quit menu.
+The panel is a GPUI window of `WindowKind::PopUp` — in the vendored gpui a non-activating
+`NSPanel` at pop-up level — rendered by `app/menubar_ui.rs` from the same `quota_provider_card`
+the top-bar popover uses, viewing the parked `OrbitApp`. It owns no data and repaints when the
+shell does. The status item's title carries the headline quota (`62%`, the window
+`QuotaManager::headline` meters for the top-bar pill). AppKit stays in `tray/macos.rs`, which only
+reports the click and the item's frame (`TrayEvent::TogglePanel(PanelAnchor)`) and pins the
+panel's top edge while it fits its content; the placement, title and age rules are pure functions
+in `menubar.rs`.
+
+**Why:** an `NSPopover` would need a second UI stack in AppKit for the cards, meters and theme the
+app already draws in GPUI. A non-activating panel opens over whatever app is frontmost without
+bringing Orbit forward, and works while the main window is closed, because the shell (and its
+pi process and quota cache) is parked.
+
+**Consequence:** tray clicks now wake the app immediately through a channel
+(`tray::subscribe`) instead of waiting for the next heartbeat; the heartbeat still drains the same
+queue. The panel takes key status when it opens, so Escape and an outside click (key status
+lost) close it, and a `DismissGuard` stops the closing click from reopening it. The status item
+exists only while the close policy hides to the tray (the macOS default).
 
 ## The feature parity contract
 
@@ -1609,6 +1642,61 @@ on a single 20 000-file directory (57×) and 161 ms → 42 ms on a realistic 22 
 entry tree (3.9×). Covered by `tree.rs` tests for the insert order and the
 directory/file tie, and by `panel.rs` tests for the asynchronous publish and the
 superseded walk.
+
+**Menu-bar usage panel (macOS, D26).** The status item shows the headline quota beside its
+mark — drawn as a template dial filled to that window's use (`menubar::dial_icon_alpha`, rebuilt
+only when the whole percent changes; the plain Orbit mark when there is no window to gauge), the
+percentage in monospaced digits — (the active model's provider, or one the user pins in Settings → General → Usage,
+`menubar::Prefs::title_provider`) and opens a two-tab panel, on Providers first (the tab is remembered while the app runs). Its header carries a live/offline
+dot (live while a pi process is up, since only a running session fetches readings) and the data
+age. **Overview** holds stat tiles (today / this week cost and tokens, requests), the seven days as
+8-cell columns under localized weekday labels with the peak day's figure
+(`menubar::weekday_slots`), one row per provider showing the same limit for all — the 5-hour session, else the
+provider's main window (the Providers dial) — named with its reset, as a cell bar with its norm tick and a badge when it is not OK,
+and this week's spend per provider as cell bars — all on one `chart::DRAW` reveal when the
+tab is shown; a balance-only provider keeps the row's three lines — its first balance as the figure,
+"Balance · <label>" as the caption and its other balances as pills where the bar would be — and any non-zero use lights at least
+one cell or tick (`lit_cells`), so 1 % never paints as nothing (`menubar::spend_by_provider`, records tied to a provider through
+their model, as the Usage page does). **Providers** holds a card per provider: the rolling 5-hour window (else the most-used one) on
+a 30-tick dial, and every metered window as a 24-cell bar — that window first, then the rest
+longest first — with a tick at
+**today's norm** — the share of the window gone by (`menubar::norm`, from `windowMs` and the
+reset time) — and a line weighing use against it (`menubar::norm_delta`: "45% to spare",
+"+9% over the norm"). Dial and bars are canvas-painted and fill on the `chart::DRAW` clock
+when the card appears (Reduce Motion paints them full). A balance-only provider (DeepSeek,
+Moonshot) gets the same dial card: the headline balance in the dial, the ring split by what it is
+made of, and each part as a cell bar of its share with its amount — real fractions of the
+headline (`menubar::balance_parts`), never drawn as a limit. An errored provider
+keeps the plain quota card. The in-app usage popover shows the same cards
+(`menubar_ui::usage_card`, painted full there since it opens many times a day, with its hide
+toggle in the name row); names and captions wrap rather than truncate, and a bar narrower
+than 24 legible cells uses fewer (`BAR_MIN_CELL`) (plan, windows with meters and
+reset countdowns, balances, errors), each with a status badge — OK, Running low (a window past
+the alert threshold, the rule the alerts use), Limit reached, Error (`menubar::provider_status`) —
+with how long ago the data was fetched, a refresh control,
+and Show Orbit / Usage details / Quit. Data older than five minutes is re-fetched when the panel
+opens. The Overview's spend — today's and this week's cost and tokens (local days, the week
+from Monday) and the seven-day bars — is folded from the Usage page's index of pi's
+session files (`menubar::spend_summary`); a period with unpriced requests shows its cost as a
+floor (`≥ $1.24`). Every quota meter — here and in the top-bar popover — carries a **pace** line
+when the provider states the window's length (`windowMs`: Anthropic's named windows, Codex's
+`limit_window_seconds`): "On pace to last until it resets" or "Runs out in 1h 40m at this pace",
+projected from the average rate so far (`quota::pace`) and withheld when the length is unknown,
+the window is used up, or under a twentieth of it has passed. **Usage alerts** post through the
+ordinary notification channels (toast while the window is in front, else banner and sound,
+each obeying its switch) when a window passes the user's threshold (75 / 80 / 90 / 95 %,
+default 80) and again when it runs out — once per level per window per reset, remembered in
+`~/.orbit-pi/quota-alerts.json` so a restart does not repeat them (`quota_alerts::due_alerts`).
+A window without a reset time, an errored report and a held-back reading never alert. With every notification channel off, alerts are held rather than marked posted. Settings →
+General → Usage turns the menu-bar title (macOS) and the alerts on or off and picks the
+threshold; both live in `~/.orbit-pi/menubar.json`. At launch the cards and the title start from
+the bridge's shared cache (`quota::load_shared_cache`, seeded from the startup path only, so
+tests never read the real home folder) until the first snapshot lands; a seeded reading keeps
+its `fetchedAt`, so an old one is labelled and never alerts. Not yet: the panel on Windows and Linux (a
+tray icon there still opens the menu; the panel would hang above the taskbar and needs a
+bottom-anchored fit, untested off macOS). Covered by `menubar.rs` tests for the title,
+placement, age and spend fold, `quota.rs` tests for pace, the adapter tests for `windowMs`; the
+panel was exercised by hand.
 
 Open: migrating the remaining surfaces (the settings page's toolbars / cards / controls, transcript inner content, the modal bodies' inner text, the remaining sub-10px / 17px+ type, and off-scale radii) onto the D11 tokens; drawn scrollbars (gpui 0.2.2 draws none); on-device scroll-perf measurement; stream veil + an explicit ≤8.3 Hz streaming commit pipeline; screen-reader labeling (gpui 0.2.2 exposes no accessibility tree); richer per-tool renderers (bash/thinking are dedicated, the rest generic).
 
