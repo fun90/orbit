@@ -976,12 +976,6 @@ impl OrbitApp {
             cx.notify();
             return;
         }
-        // The selection toolbar never takes the keyboard, so its Escape
-        // arrives here; it closes before anything underneath.
-        if self.transcript.close_selection_toolbar(window) {
-            cx.notify();
-            return;
-        }
         if self.session_name_editing {
             self.cancel_session_name_edit(cx);
             return;

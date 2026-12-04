@@ -683,12 +683,10 @@ legacy app today:
   `Comment:` line beneath, then the typed text (`annotation.rs`); the sent
   message reads the blocks back out of its own text and shows them as quotes
   above the bubble. Quotes ride the session draft and come back on a failed
-  send. The same menu also opens as a **selection toolbar** when a drag (or a
-  double or triple click) leaves text selected: beside the release point,
-  without taking the keyboard, closed by Escape (which then stops — it does not
-  go on to abort a run), by scrolling, or by the next press, which starts a new
-  selection at once. **Shift+F10** opens it at the selection's end with the
-  keyboard; the sidebar keeps the key for its row menu. **More Details** is not
+  send. Finishing a drag (or a double or triple click) only selects: the menu
+  opens on right-click, as in a native text view, and no longer pops up as a
+  toolbar beside the release (issue #204). **Shift+F10** opens it at the
+  selection's end with the keyboard; the sidebar keeps the key for its row menu. **More Details** is not
   built: Orbit has no side chat for it to open.
 
 - **Plugins enable/disable.** Settings → Plugins uses pi's `autoload: false`
@@ -1280,13 +1278,11 @@ quote cards as the live send. A typed message that itself opens with `>` lines r
 as a quote — the same trade `split_attached_files` makes. Quotes are capped at 4,000
 characters (cut with `…`) and eight per message, outside the attachment budget.
 
-The transcript's text menu has two kinds (`TextMenuKind` in `transcript_view.rs`). The
-right-click menu (and Shift+F10, the `OpenSelectionMenu` command) is `Context`: it takes
-the keyboard, hands it back on close, and owns the next press, which only dismisses it.
-The selection toolbar is `Toolbar`: a finished drag opens it below and right of the
-release, it never takes the keyboard (someone mid-way through a message keeps typing),
-the next press in the transcript starts a new selection, and a scroll closes it. Because
-it has no focus, its Escape arrives at the app's abort chain, which closes it first.
+The transcript's text menu opens one way: right-click, or Shift+F10 (the
+`OpenSelectionMenu` command). It takes the keyboard, hands it back on close, and owns the
+next press, which only dismisses it. A selection toolbar that opened on every finished
+drag was removed (issue #204): it covered the text being read and answered a gesture
+that, in every other text view, only selects.
 
 Session metadata is cached per file (`sessions.rs`) keyed on the file's
 `(mtime, length)`, so a turn settle or watcher reload re-reads only the session
@@ -1415,9 +1411,11 @@ checked once on the heartbeat rather than from a hook on each path that can brin
 session into view. That single rule is what keeps the distinction honest: selecting a
 row in a background window does not spend the mark, and a settle behind a full-page
 surface or another app still leaves one. Marks are memory-only — a cold start does
-not guess what was read elsewhere — and a marked row joins the open, running, and
-pinned rows in staying visible under a collapsed project group, so the result cannot
-scroll out of reach before it is seen.
+not guess what was read elsewhere. A collapsed project group shows its header and
+nothing else (issue #204: with one or two sessions per project, rows kept under the
+header made collapsing look broken); the header instead carries the most urgent state
+of the sessions it hides — blocked, unread failure, running, unread result
+(`collapsed_group_lane`) — so a marked result is still announced before it is seen.
 
 Workspace-list and last-workspace persistence use isolated, self-cleaning
 per-thread directories under tests. Simulated session switches must never add

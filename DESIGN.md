@@ -10,7 +10,7 @@ colors:
   raised: "#242528"
   hover: "#2A2B2F"
   active: "#323438"
-  selection: "#2A3445"
+  selection: "#303C4F"
   surface-selected: "#2E3034"
   selection-foreground: "#E6E7EA"
   ink: "#E6E7EA"
@@ -55,7 +55,7 @@ colors:
   raised-light: "#F0F0F0"
   hover-light: "#EBEBEB"
   active-light: "#E2E2E2"
-  selection-light: "#E8EEFA"
+  selection-light: "#DBE4F7"
   surface-selected-light: "#E6E6E6"
   selection-foreground-light: "#171717"
   ink-light: "#171717"
@@ -267,11 +267,12 @@ signature hue inside the same grammar.
 - **Action** (`action` / `action_hover` / `action_pressed` / `action_fg`): the primary
   button's fill. Orbit Azure keys it to the accent (blue on blue); Orbit keys it to a
   neutral step (light buttons with dark ink, the ember-era look).
-- **Selection** (#2A3445 dark / #E8EEFA light): the text-selection and find-match wash
+- **Selection** (#303C4F dark / #DBE4F7 light): the text-selection and find-match wash
   (transcript, editor, terminal). It is a restrained blue-tinted wash, not a bright
-  accent fill, and pairs with `selection_fg`. The dark wash is one step below the
-  reference #303A4B so `accent_text` labels and secondary metadata on a selected row
-  still clear 4.5:1.
+  accent fill, and pairs with `selection_fg`. It must also be seen: every dark
+  palette's wash holds 1.55:1 against its canvas and every light one 1.15:1 (issue
+  #204), as far as `selection_fg` at 7:1 and secondary and accent ink at 4.5:1 on
+  the wash allow. A custom accent's wash is raised to at least its palette's own.
 - **Selected row** (`surface_selected`): a neutral, theme-matched surface for
   active navigation and list rows, distinct from the text-selection wash. It
   sits between hover and pressed on each palette's surface ramp.
@@ -1003,9 +1004,10 @@ The sidebar is quiet infrastructure.
   mark** on its row — a green eye plus "Needs review" until the session is actually
   shown in a foreground window, then a green check for the read result; a failed
   background turn keeps a red cross with a small amber corner dot. The mark is
-  separate from the running, pin, and archive glyphs (it never replaces one), and a
-  marked row stays visible under a collapsed project group the way a running one
-  does. Selecting a row in a background window is not "shown": the mark survives
+  separate from the running, pin, and archive glyphs (it never replaces one). A
+  collapsed project group is its header alone; the header's status lane shows the
+  most urgent state among the rows it hides (blocked, unread failure, running,
+  unread result), so collapsing never silences one. Selecting a row in a background window is not "shown": the mark survives
   until Orbit is frontmost with that session on screen. Shape and label both carry
   the state, so the marks remain distinguishable without colour.
 - Session state may use semantic indicators, but decorative animation is forbidden except
