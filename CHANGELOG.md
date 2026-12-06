@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tab now gets a UTF-8 locale when none is set (`LANG` from the system region,
   e.g. `zh_CN.UTF-8`, else `en_US.UTF-8`; a non-UTF-8 `LANG` only gains
   `LC_CTYPE`). An explicit `LC_ALL` or `LC_CTYPE` is left untouched.
+- **Less idle rendering on the new-task page.** The default dithered backdrop
+  stays still. Choose **Full** motion to animate it while Orbit is in front.
 
 - **The menu-bar icon is a live dial (macOS).** While a quota window is
   being tracked, the status item draws a small 270° dial filled to the

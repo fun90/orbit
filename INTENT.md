@@ -952,6 +952,10 @@ ring moves separately from the open section: Up/Down and Home/End move the
 cursor, and Enter or Space opens the focused section. Back or Escape returns
 focus to the opener when it is still available.
 
+With no wallpaper, the new-task page holds a static dithered backdrop in
+**System** and **Reduced** motion. **Full** motion animates that field while the
+window is in the foreground.
+
 Settings → Appearance → Background offers a **Dithered Hero** preset for a
 chosen image: Hero only, Dither at 1× and 35% intensity, 40% image opacity, no
 image blur, and a bottom fade. The separate **Bottom fade** preference works in
