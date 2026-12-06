@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Less idle rendering on the new-task page.** The default dithered backdrop
+  stays still. Choose **Full** motion to animate it while Orbit is in front.
+
 - **The menu-bar icon is a live dial (macOS).** While a quota window is
   being tracked, the status item draws a small 270° dial filled to the
   headline window's use, in the menu bar's own ink, with the percentage

@@ -563,9 +563,10 @@ under one grammar — ordered dither, the same screen the wallpaper's `Dither` e
 
 - **No image configured:** a painted halftone field (`backdrop`) — an 8×8 Bayer screen of
   four dot sizes over a soft density field, densest in a band behind the composer and
-  calmer — never empty — toward the window's edges, so the screen runs edge to edge and
-  its drift is visible to the frame. **The plane is the palette's own `background`, never a
-  wash:** the accent appears only as the dots' ink, at 32/42/52% of its own alpha across
+  calmer toward the window's edges, so the screen runs edge to edge. The field is static
+  by default and drifts while the window is in the foreground with **Full** motion.
+  **The plane is the palette's own `background`, never a wash:** the accent appears
+  only as the dots' ink, at 32/42/52% of its own alpha across
   the ladder, so a full page still reads as the theme's canvas carrying a texture rather
   than an accent-tinted slab. That keeps it a paper texture, never a second content layer,
   and works in all fourteen palettes without a per-palette asset.
@@ -574,9 +575,9 @@ under one grammar — ordered dither, the same screen the wallpaper's `Dither` e
   shape: a coverage
   mask sampled from the shipped `app-icon.png` (never redrawn by hand, so the backdrop
   cannot drift from the icon), glyphs holding a density above the page grain at rest while
-  a soft band of light crosses them every twenty seconds, filling each letter with the
-  largest dot in turn. The mark is denser, not a different colour, and a layer too small to
-  hold it drops it rather than stretching a wordmark into mush.
+  a soft band of light crosses them every twenty seconds while animated, filling each
+  letter with the largest dot in turn. The mark is denser, not a different colour, and a
+  layer too small to hold it drops it rather than stretching a wordmark into mush.
 - **A wallpaper configured:** the processed image (`wallpaper`), with an optional artwork
   effect (`None`, `Dither`, `ASCII`, `Halftone`, or `Scanlines`), an effect intensity, an
   effect pixel size, and a **black** overlay — never a palette tint, which washed a bright
@@ -1338,11 +1339,10 @@ new-task backdrop below.
   spinner and refresh glyph (work is in flight), the streaming pulse (output is
   arriving). Each freezes or stops when the state it reports ends, and each honours
   Reduce Motion.
-- **The one non-state loop:** the new-task backdrop's dither field, whose screen drifts
-  so dots cross their Bayer thresholds a few at a time (~2% of the cells a second), and
-  whose light crosses the monogram on a twenty-second pass. It is the page's texture
-  rather than an event, it is drawn behind everything, it never moves a glyph or a box,
-  and Reduce Motion freezes it on the frame it was showing.
+- **The one non-state loop:** the new-task backdrop's dither field animates in the
+  foreground with **Full** motion. The screen drifts so dots cross their Bayer thresholds
+  a few at a time (~2% of the cells a second), and light crosses the monogram on a
+  twenty-second pass. In **System** and **Reduced**, the field holds a static frame.
 - No other decorative looping animation. No parallax, no overshoot, no bounce; a
   critically damped spring is allowed only where the interaction layer names one.
 - Loading animation must communicate actual work, not elapsed time.

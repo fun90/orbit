@@ -165,7 +165,7 @@ Settings → **Git Accounts** inspects local Git author settings, generic and ho
 - With a full-window wallpaper, every page (Git, Usage, Files, Worktrees, the expanded terminal) and the Review / Explorer / session-details docks are frosted glass cards over the picture, with sticky diff headers frosting the code beneath them
 - Tool-call, thought and delegation cards, code blocks and Mermaid diagrams in answers, and the Review / Explorer / session-details docks share one **inspector glass** material: frosted over a wallpaper, and in dark palettes over the bare workbench too, with a contrast-floored tint, no outline, a recessed code well and a quiet lift on an open tool or delegation card (light palettes, Reduce Transparency and Increase Contrast keep opaque cards)
 - System follows OS appearance changes live; new installations use System, while existing theme choices are preserved. A palette changes colour, never geometry
-- With no wallpaper set, the new-task page carries a living ordered-dither field with the app monogram screened into it: it follows the palette, drifts slowly enough to breathe instead of strobe, and freezes under Reduce Motion
+- With no wallpaper set, the new-task page shows a static ordered-dither field by default. Choose **Full** in the motion settings to animate the field while Orbit is in the foreground.
 - No telemetry: no analytics client, no identifier, and no queue (see [PRIVACY.md](PRIVACY.md))
 
 **Native**

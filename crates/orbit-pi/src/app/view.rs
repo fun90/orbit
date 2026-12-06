@@ -1240,8 +1240,8 @@ impl Render for OrbitApp {
                 // The shared top bar is always the column's first row. A
                 // feature page (Files / Git / Usage) opens as a card below it;
                 // the chat fills the column itself.
-                // `new_task_backdrop` sets `backdrop_live` when it actually
-                // paints the field; nothing above needs to guess.
+                // `new_task_backdrop` records whether its visible layer
+                // needs animation; nothing above needs to guess.
                 // top bar — the window's left controls float over it in the
                 // titlebar overlay, so its leading clears them when the sidebar
                 // is collapsed. The drag spacer between the title and the right
@@ -2910,12 +2910,10 @@ impl OrbitApp {
             self.backdrop_live = false;
             return None;
         }
-        // The procedural field animates. A wallpaper is a still unless its
-        // Dither effect is on, when it carries this same field (see the
-        // wallpaper branch above and the root layer). `render` clears the
-        // flag before this runs, so a frame that skips every field leaves it
-        // false.
-        self.backdrop_live = true;
+        // Keep the default procedural background still so an idle window
+        // does not keep rasterizing, uploading, and presenting it. Wallpaper
+        // effects above have their own explicit settings.
+        self.backdrop_live = theme.ui.motion == crate::theme::MotionPreference::Full;
         Some(
             div()
                 .id("new-task-backdrop")
@@ -2928,7 +2926,7 @@ impl OrbitApp {
                 .child(crate::backdrop::layer(
                     theme,
                     phase,
-                    !reduce_motion && self.window_active,
+                    self.backdrop_live && !reduce_motion && self.window_active,
                 ))
                 .into_any_element(),
         )
