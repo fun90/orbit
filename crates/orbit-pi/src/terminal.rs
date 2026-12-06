@@ -502,9 +502,13 @@ fn is_utf8_locale(locale: &str) -> bool {
     codeset.eq_ignore_ascii_case("utf-8") || codeset.eq_ignore_ascii_case("utf8")
 }
 
-/// macOS ships a bare `UTF-8` ctype; glibc and musl ship `C.UTF-8`.
+/// The ctype a non-UTF-8 `LANG` gains. It must also be valid on the far side of
+/// an `ssh` from this tab: macOS's ssh_config sends `LANG LC_*` and Debian/Ubuntu
+/// accept them, so macOS's bare `UTF-8` would make Linux hosts warn "cannot
+/// change locale (UTF-8)". `en_US.UTF-8` exists on macOS and nearly every Linux;
+/// glibc (2.35+) and musl also ship `C.UTF-8`.
 #[cfg(target_os = "macos")]
-const FALLBACK_UTF8_CTYPE: &str = "UTF-8";
+const FALLBACK_UTF8_CTYPE: &str = "en_US.UTF-8";
 #[cfg(all(unix, not(target_os = "macos")))]
 const FALLBACK_UTF8_CTYPE: &str = "C.UTF-8";
 #[cfg(target_os = "macos")]
@@ -2476,6 +2480,12 @@ mod tests {
             utf8_locale_env(env(&[("LANG", "C")]), zh),
             Some(("LC_CTYPE", FALLBACK_UTF8_CTYPE.to_owned()))
         );
+        // Whatever a tab sets travels over ssh (SendEnv LANG LC_*): never a
+        // bare codeset that only macOS understands.
+        for fallback in [FALLBACK_UTF8_CTYPE, FALLBACK_UTF8_LANG] {
+            assert!(is_utf8_locale(fallback), "{fallback} is a UTF-8 locale");
+            assert_ne!(fallback, "UTF-8", "bare UTF-8 is macOS-only");
+        }
 
         assert_eq!(
             posix_utf8_locale("zh-Hans_CN").as_deref(),
